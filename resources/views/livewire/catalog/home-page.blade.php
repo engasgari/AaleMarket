@@ -52,7 +52,7 @@
                             <div class="home-banner__pattern {{ $patternClass }}" style="--banner-accent: {{ $theme['accent'] }}"></div>
 
                             <div class="relative z-10 grid h-full sm:grid-cols-[1.2fr_0.8fr]">
-                                <div class="flex flex-col justify-center gap-3 px-5 py-5 sm:px-8 sm:py-7">
+                                <div class="flex flex-col justify-center gap-3 py-5 pe-5 ps-12 sm:py-7 sm:pe-8 sm:ps-14">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span
                                             class="inline-flex items-center rounded-md px-2.5 py-1 text-[11px] font-semibold"
@@ -88,20 +88,12 @@
                                     </div>
                                 </div>
 
-                                <div class="home-banner__media relative hidden items-center justify-center p-5 sm:flex sm:p-7">
-                                    <div
-                                        class="home-banner__frame absolute inset-[12%] rounded-[1.35rem]"
-                                        style="border: 1px solid {{ $theme['accent'] }}40; background: {{ $theme['soft'] }};"
-                                    ></div>
-                                    <div
-                                        class="home-banner__orb absolute -top-4 end-6 h-24 w-24 rounded-full blur-2xl"
-                                        style="background: {{ $theme['accent'] }}; opacity: 0.35;"
-                                    ></div>
+                                <div class="home-banner__media relative hidden items-center justify-center p-4 sm:flex sm:p-6">
                                     @if(! empty($slide['image']))
                                         <img
                                             src="{{ $slide['image'] }}"
                                             alt="{{ $slide['title'] }}"
-                                            class="relative z-10 max-h-full max-w-[78%] object-contain drop-shadow-2xl"
+                                            class="relative z-10 max-h-[88%] max-w-[85%] object-contain drop-shadow-xl"
                                             @if($index === 0) fetchpriority="high" @else loading="lazy" @endif
                                         >
                                     @endif
@@ -112,7 +104,7 @@
                 </div>
 
                 @if(count($bannerSlides) > 1)
-                    <div class="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center gap-2">
+                    <div class="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center gap-2 px-14">
                         @foreach($bannerSlides as $index => $slide)
                             <button
                                 type="button"
@@ -126,7 +118,7 @@
 
                     <button
                         type="button"
-                        class="absolute start-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/20 text-white backdrop-blur-sm transition hover:bg-black/35"
+                        class="absolute start-3 bottom-3 top-auto z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur-sm transition hover:bg-black/40"
                         @click="prev()"
                         aria-label="اسلاید قبلی"
                     >
@@ -134,7 +126,7 @@
                     </button>
                     <button
                         type="button"
-                        class="absolute end-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/20 text-white backdrop-blur-sm transition hover:bg-black/35"
+                        class="absolute end-3 bottom-3 top-auto z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/25 text-white backdrop-blur-sm transition hover:bg-black/40"
                         @click="next()"
                         aria-label="اسلاید بعدی"
                     >

@@ -158,11 +158,6 @@
         opacity: 0.22;
     }
 
-    .home-banner__frame {
-        transform: rotate(2deg);
-        backdrop-filter: blur(2px);
-    }
-
     .home-banner__media img {
         animation: home-banner-fade 0.7s ease-out both;
     }

@@ -5,7 +5,9 @@ namespace App\Modules\Admin\Livewire\Orders;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderStatusHistory;
+use App\Modules\Orders\Services\OrderService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -21,7 +23,7 @@ class OrderShow extends Component
     public function mount(Order $order): void
     {
         $this->authorize('orders.view');
-        $this->order = $order->load(['user', 'address', 'items', 'payments', 'statusHistories.user']);
+        $this->order = $order->load(['user', 'address', 'items', 'payments', 'paymentMethod', 'statusHistories.user']);
         $this->newStatus = $order->status->value;
     }
 
@@ -52,8 +54,25 @@ class OrderShow extends Component
             'created_at' => now(),
         ]);
 
-        $this->order->refresh()->load(['user', 'address', 'items', 'payments', 'statusHistories.user']);
+        $this->order->refresh()->load(['user', 'address', 'items', 'payments', 'paymentMethod', 'statusHistories.user']);
         session()->flash('status', 'وضعیت سفارش به‌روزرسانی شد.');
+    }
+
+    public function confirmPayment(OrderService $orders): void
+    {
+        $this->authorize('orders.update');
+
+        try {
+            $orders->confirmManualPayment($this->order, auth()->id(), $this->statusNote ?: null);
+        } catch (ValidationException $e) {
+            session()->flash('error', collect($e->errors())->flatten()->first() ?: 'تأیید پرداخت ممکن نیست.');
+
+            return;
+        }
+
+        $this->order->refresh()->load(['user', 'address', 'items', 'payments', 'paymentMethod', 'statusHistories.user']);
+        $this->newStatus = $this->order->status->value;
+        session()->flash('status', 'پرداخت سفارش تأیید شد.');
     }
 
     public function render(): View

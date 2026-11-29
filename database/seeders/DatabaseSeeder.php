@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             SuperAdminSeeder::class,
             WarehouseSeeder::class,
             ShippingMethodSeeder::class,
+            PaymentMethodSeeder::class,
             DemoCatalogSeeder::class,
         ]);
     }

@@ -9,7 +9,7 @@
 
     @include('livewire.catalog.partials.flash')
 
-    @if($order->isAwaitingPayment())
+    @if($order->isAwaitingPayment() && $order->usesOnlinePayment())
         <div class="mt-6 flex flex-wrap items-center gap-3 border border-line bg-surface-secondary px-4 py-4">
             <p class="me-auto text-sm text-ink">این سفارش هنوز پرداخت نشده است.</p>
             <button
@@ -34,6 +34,27 @@
         </div>
     @endif
 
+    @if($order->isAwaitingPaymentReview())
+        <div class="mt-6 space-y-3 border border-line bg-surface-secondary px-4 py-4 text-sm">
+            <p class="font-medium text-ink">پرداخت شما ثبت شد و در انتظار تأیید واحد مالی است.</p>
+            <div class="grid gap-1 sm:grid-cols-2">
+                <div><span class="text-ink-muted">روش:</span> {{ $order->payment_method_name }}</div>
+                @if($order->payment_reference)
+                    <div><span class="text-ink-muted">پیگیری:</span> <span dir="ltr">{{ $order->payment_reference }}</span></div>
+                @endif
+            </div>
+            <button
+                type="button"
+                wire:click="deleteUnpaid"
+                wire:confirm="سفارش حذف شود؟"
+                wire:loading.attr="disabled"
+                class="btn-ghost text-danger"
+            >
+                حذف سفارش
+            </button>
+        </div>
+    @endif
+
     <div class="mt-8 grid gap-8 lg:grid-cols-2">
         <section class="border border-line p-6">
             <h2 class="font-medium">اقلام</h2>
@@ -51,6 +72,9 @@
                     <div class="flex justify-between"><dt>تخفیف</dt><dd dir="ltr">−{{ number_format($order->discount_amount) }}</dd></div>
                 @endif
                 <div class="flex justify-between"><dt class="text-ink-muted">ارسال ({{ $order->shipping_method_name }})</dt><dd dir="ltr">{{ number_format($order->shipping_amount) }}</dd></div>
+                @if($order->payment_method_name)
+                    <div class="flex justify-between"><dt class="text-ink-muted">پرداخت</dt><dd>{{ $order->payment_method_name }}</dd></div>
+                @endif
                 <div class="flex justify-between font-semibold pt-2 border-t border-line"><dt>جمع کل</dt><dd dir="ltr">{{ number_format($order->total_amount) }} {{ $currencyLabel }}</dd></div>
             </dl>
         </section>

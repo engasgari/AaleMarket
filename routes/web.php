@@ -20,6 +20,8 @@ use App\Modules\Admin\Livewire\Notifications\SmsLogIndex;
 use App\Modules\Admin\Livewire\Orders\OrderIndex;
 use App\Modules\Admin\Livewire\Orders\OrderShow;
 use App\Modules\Admin\Livewire\Payments\PaymentIndex;
+use App\Modules\Admin\Livewire\Payments\PaymentMethodForm;
+use App\Modules\Admin\Livewire\Payments\PaymentMethodIndex;
 use App\Modules\Admin\Livewire\Settings\SettingsPage;
 use App\Modules\Admin\Livewire\Shipping\ShippingMethodForm;
 use App\Modules\Admin\Livewire\Shipping\ShippingMethodIndex;
@@ -103,6 +105,9 @@ Route::middleware(['auth', 'admin'])
 
         Route::get('/customers', CustomerIndex::class)->name('customers.index');
         Route::get('/payments', PaymentIndex::class)->name('payments.index');
+        Route::get('/payment-methods', PaymentMethodIndex::class)->name('payment-methods.index');
+        Route::get('/payment-methods/create', PaymentMethodForm::class)->name('payment-methods.create');
+        Route::get('/payment-methods/{paymentMethod}/edit', PaymentMethodForm::class)->name('payment-methods.edit');
 
         Route::get('/coupons', CouponIndex::class)->name('coupons.index');
         Route::get('/coupons/create', CouponForm::class)->name('coupons.create');

@@ -40,16 +40,7 @@ class OrderIndex extends Component
 
     public static function statusLabel(OrderStatus $status): string
     {
-        return match ($status) {
-            OrderStatus::PendingPayment => 'در انتظار پرداخت',
-            OrderStatus::Paid => 'پرداخت‌شده',
-            OrderStatus::Processing => 'در حال پردازش',
-            OrderStatus::PreparingShipment => 'آماده‌سازی ارسال',
-            OrderStatus::Shipped => 'ارسال‌شده',
-            OrderStatus::Delivered => 'تحویل‌شده',
-            OrderStatus::Cancelled => 'لغو‌شده',
-            OrderStatus::Refunded => 'مرجوع‌شده',
-        };
+        return $status->label();
     }
 
     public function render(): View

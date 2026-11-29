@@ -15,6 +15,8 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAddress;
 use App\Modules\Orders\Models\OrderItem;
 use App\Modules\Orders\Models\OrderStatusHistory;
+use App\Modules\Payments\Enums\PaymentMethodType;
+use App\Modules\Payments\Services\PaymentMethodService;
 use App\Modules\Shipping\Services\ShippingService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +31,7 @@ class OrderService
         private CouponService $couponService,
         private ShippingService $shippingService,
         private InventoryService $inventory,
+        private PaymentMethodService $paymentMethods,
     ) {}
 
     /**
@@ -41,6 +44,10 @@ class OrderService
      *     postal_code?: string,
      *     address?: string,
      *     shipping_method_id: int,
+     *     payment_method_id: int,
+     *     payment_reference?: string|null,
+     *     payment_note?: string|null,
+     *     cash_acknowledged?: bool,
      *     coupon_code?: string|null,
      *     notes?: string|null,
      *     client_token?: string|null,
@@ -111,12 +118,15 @@ class OrderService
                 $shippingAmount = $shippingQuote['price'];
                 $totalAmount = $afterDiscount + $shippingAmount;
 
+                $paymentMethod = $this->paymentMethods->findActive((int) ($input['payment_method_id'] ?? 0));
+                $paymentFields = $this->resolvePaymentFields($paymentMethod, $input);
+
                 $addressData = $this->resolveAddress($user, $input);
 
                 $orderData = [
                     'order_number' => $this->generateOrderNumber(),
                     'user_id' => $user->id,
-                    'status' => OrderStatus::PendingPayment,
+                    'status' => $paymentFields['status'],
                     'payment_status' => OrderPaymentStatus::Pending,
                     'subtotal' => $subtotal,
                     'discount_amount' => $discountAmount,
@@ -127,6 +137,12 @@ class OrderService
                     'coupon_code' => $coupon?->code,
                     'shipping_method_id' => $shippingQuote['method']->id,
                     'shipping_method_name' => $shippingQuote['method']->name,
+                    'payment_method_id' => $paymentMethod->id,
+                    'payment_method_name' => $paymentMethod->name,
+                    'payment_method_type' => $paymentMethod->type->value,
+                    'payment_reference' => $paymentFields['payment_reference'],
+                    'payment_note' => $paymentFields['payment_note'],
+                    'payment_reported_at' => $paymentFields['payment_reported_at'],
                     'notes' => $input['notes'] ?? null,
                 ];
 
@@ -191,8 +207,8 @@ class OrderService
                 OrderStatusHistory::query()->create([
                     'order_id' => $order->id,
                     'from_status' => null,
-                    'to_status' => OrderStatus::PendingPayment->value,
-                    'note' => 'ثبت سفارش',
+                    'to_status' => $order->status->value,
+                    'note' => $paymentFields['history_note'],
                     'user_id' => $user->id,
                     'created_at' => now(),
                 ]);
@@ -232,6 +248,87 @@ class OrderService
         foreach ($order->stockReservations()->where('status', 'active')->get() as $reservation) {
             $this->inventory->consumeReservation($reservation);
         }
+    }
+
+    public function confirmManualPayment(Order $order, ?int $userId = null, ?string $note = null): void
+    {
+        if (! $order->isAwaitingPaymentReview() && ! (
+            $order->isAwaitingPayment()
+            && in_array($order->payment_method_type, [
+                PaymentMethodType::Cash->value,
+                PaymentMethodType::CardTransfer->value,
+            ], true)
+        )) {
+            throw ValidationException::withMessages([
+                'order' => 'این سفارش برای تأیید پرداخت دستی مناسب نیست.',
+            ]);
+        }
+
+        $this->markPaid($order, $userId, $note ?? 'تأیید پرداخت دستی توسط مدیر');
+    }
+
+    /**
+     * @param  array{payment_reference?: string|null, payment_note?: string|null, cash_acknowledged?: bool}  $input
+     * @return array{
+     *     status: OrderStatus,
+     *     payment_reference: string|null,
+     *     payment_note: string|null,
+     *     payment_reported_at: \Illuminate\Support\Carbon|null,
+     *     history_note: string
+     * }
+     */
+    private function resolvePaymentFields(\App\Modules\Payments\Models\PaymentMethod $method, array $input): array
+    {
+        $note = isset($input['payment_note']) ? trim((string) $input['payment_note']) : null;
+        $note = $note !== '' ? $note : null;
+
+        if ($method->isOnline()) {
+            return [
+                'status' => OrderStatus::PendingPayment,
+                'payment_reference' => null,
+                'payment_note' => $note,
+                'payment_reported_at' => null,
+                'history_note' => 'ثبت سفارش — پرداخت آنلاین',
+            ];
+        }
+
+        if ($method->isCardTransfer()) {
+            $reference = trim((string) ($input['payment_reference'] ?? ''));
+
+            if (mb_strlen($reference) < 4) {
+                throw ValidationException::withMessages([
+                    'payment_reference' => 'کد پیگیری یا ۴ رقم آخر کارت مبدأ را وارد کنید.',
+                ]);
+            }
+
+            return [
+                'status' => OrderStatus::PaymentReview,
+                'payment_reference' => $reference,
+                'payment_note' => $note,
+                'payment_reported_at' => now(),
+                'history_note' => 'ثبت سفارش — اعلام کارت به کارت',
+            ];
+        }
+
+        if ($method->isCash()) {
+            if (empty($input['cash_acknowledged'])) {
+                throw ValidationException::withMessages([
+                    'cash_acknowledged' => 'برای پرداخت نقدی باید شرایط را تأیید کنید.',
+                ]);
+            }
+
+            return [
+                'status' => OrderStatus::PaymentReview,
+                'payment_reference' => null,
+                'payment_note' => $note,
+                'payment_reported_at' => now(),
+                'history_note' => 'ثبت سفارش — پرداخت نقدی',
+            ];
+        }
+
+        throw ValidationException::withMessages([
+            'payment_method_id' => 'نوع روش پرداخت پشتیبانی نمی‌شود.',
+        ]);
     }
 
     public function markPaymentFailed(Order $order, ?int $userId = null, ?string $note = null): void
@@ -274,7 +371,7 @@ class OrderService
             ]);
         }
 
-        if (! $order->isAwaitingPayment()) {
+        if (! $order->isAwaitingPayment() && ! $order->isAwaitingPaymentReview()) {
             throw ValidationException::withMessages([
                 'order' => 'فقط سفارش‌های در انتظار پرداخت قابل حذف هستند.',
             ]);
@@ -283,7 +380,10 @@ class OrderService
         DB::transaction(function () use ($order, $user): void {
             $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if (! $order->isAwaitingPayment() || $order->user_id !== $user->id) {
+            if (
+                (! $order->isAwaitingPayment() && ! $order->isAwaitingPaymentReview())
+                || $order->user_id !== $user->id
+            ) {
                 throw ValidationException::withMessages([
                     'order' => 'فقط سفارش‌های در انتظار پرداخت قابل حذف هستند.',
                 ]);

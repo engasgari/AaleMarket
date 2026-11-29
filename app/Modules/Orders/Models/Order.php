@@ -8,6 +8,7 @@ use App\Modules\Inventory\Models\StockReservation;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Enums\PaymentStatus;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Shipping\Models\ShippingMethod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,12 @@ class Order extends Model
         'coupon_code',
         'shipping_method_id',
         'shipping_method_name',
+        'payment_method_id',
+        'payment_method_name',
+        'payment_method_type',
+        'payment_reference',
+        'payment_note',
+        'payment_reported_at',
         'notes',
         'paid_at',
         'cancelled_at',
@@ -47,6 +54,8 @@ class Order extends Model
             'total_amount' => 'integer',
             'coupon_id' => 'integer',
             'shipping_method_id' => 'integer',
+            'payment_method_id' => 'integer',
+            'payment_reported_at' => 'datetime',
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -65,6 +74,11 @@ class Order extends Model
     public function shippingMethod(): BelongsTo
     {
         return $this->belongsTo(ShippingMethod::class);
+    }
+
+    public function paymentMethod(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMethod::class);
     }
 
     public function items(): HasMany
@@ -97,5 +111,18 @@ class Order extends Model
         return $this->status === OrderStatus::PendingPayment
             && $this->payment_status !== PaymentStatus::Paid
             && $this->paid_at === null;
+    }
+
+    public function isAwaitingPaymentReview(): bool
+    {
+        return $this->status === OrderStatus::PaymentReview
+            && $this->payment_status !== PaymentStatus::Paid
+            && $this->paid_at === null;
+    }
+
+    public function usesOnlinePayment(): bool
+    {
+        return $this->payment_method_type === 'online'
+            || ($this->payment_method_type === null && $this->isAwaitingPayment());
     }
 }

@@ -10,11 +10,36 @@
     @if (session('status'))
         <div class="border border-line bg-surface px-4 py-3 text-sm">{{ session('status') }}</div>
     @endif
+    @if (session('error'))
+        <div class="border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{{ session('error') }}</div>
+    @endif
 
     <div class="card-surface p-5 grid gap-3 sm:grid-cols-3 text-sm">
         <div><span class="text-ink-muted">جمع جزء</span><div class="font-medium">{{ number_format($order->subtotal) }} ریال</div></div>
         <div><span class="text-ink-muted">ارسال</span><div class="font-medium">{{ number_format($order->shipping_amount) }} ریال</div></div>
         <div><span class="text-ink-muted">نهایی</span><div class="font-medium">{{ number_format($order->total_amount) }} ریال</div></div>
+    </div>
+
+    <div class="card-surface p-5 space-y-3 text-sm">
+        <h2 class="font-medium">پرداخت</h2>
+        <div class="grid gap-2 sm:grid-cols-2">
+            <div><span class="text-ink-muted">روش:</span> {{ $order->payment_method_name ?: '—' }}</div>
+            <div><span class="text-ink-muted">نوع:</span> {{ $order->payment_method_type ?: '—' }}</div>
+            @if($order->payment_reference)
+                <div><span class="text-ink-muted">پیگیری:</span> <span dir="ltr">{{ $order->payment_reference }}</span></div>
+            @endif
+            @if($order->payment_reported_at)
+                <div><span class="text-ink-muted">اعلام پرداخت:</span> {{ \App\Support\Helpers\JalaliDate::format($order->payment_reported_at) }}</div>
+            @endif
+            @if($order->payment_note)
+                <div class="sm:col-span-2"><span class="text-ink-muted">یادداشت مشتری:</span> {{ $order->payment_note }}</div>
+            @endif
+        </div>
+        @if($order->isAwaitingPaymentReview())
+            <button type="button" class="btn-primary" wire:click="confirmPayment" wire:confirm="پرداخت این سفارش تأیید شود؟">
+                تأیید پرداخت دستی
+            </button>
+        @endif
     </div>
 
     <div class="card-surface p-5 space-y-3">
@@ -31,7 +56,7 @@
         <h2 class="font-medium">تغییر وضعیت</h2>
         <select class="input" wire:model="newStatus">
             @foreach($statuses as $st)
-                <option value="{{ $st->value }}">{{ \App\Modules\Admin\Livewire\Orders\OrderIndex::statusLabel($st) }}</option>
+                <option value="{{ $st->value }}">{{ method_exists($st, 'label') ? $st->label() : \App\Modules\Admin\Livewire\Orders\OrderIndex::statusLabel($st) }}</option>
             @endforeach
         </select>
         <input class="input" wire:model="statusNote" placeholder="یادداشت (اختیاری)">

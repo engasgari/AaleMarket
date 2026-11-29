@@ -141,6 +141,90 @@
                 </div>
             @endif
 
+            @if($step === 5)
+                <div class="card-surface p-5 space-y-4">
+                    <h2 class="text-lg font-medium">روش پرداخت</h2>
+
+                    @forelse($paymentMethods as $method)
+                        <label class="flex gap-3 border border-line p-3 cursor-pointer {{ (int) $paymentMethodId === (int) $method->id ? 'border-primary bg-surface-secondary' : '' }}">
+                            <input type="radio" wire:model.live="paymentMethodId" value="{{ $method->id }}">
+                            <span class="text-sm leading-6">
+                                <strong>{{ $method->name }}</strong>
+                                <span class="text-xs text-ink-muted">({{ $method->typeLabel() }})</span>
+                                @if($method->description)
+                                    <br><span class="text-ink-muted">{{ $method->description }}</span>
+                                @endif
+                            </span>
+                        </label>
+                    @empty
+                        <p class="text-sm text-ink-muted">روش پرداخت فعالی تعریف نشده است.</p>
+                    @endforelse
+                    @error('paymentMethodId') <p class="text-xs text-danger">{{ $message }}</p> @enderror
+
+                    @if($selectedPayment?->isCardTransfer())
+                        <div class="space-y-3 border-t border-line pt-4 text-sm">
+                            <p class="font-medium">اطلاعات واریز</p>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                @if($selectedPayment->bank_name)
+                                    <div><span class="text-ink-muted">بانک:</span> {{ $selectedPayment->bank_name }}</div>
+                                @endif
+                                @if($selectedPayment->account_holder)
+                                    <div><span class="text-ink-muted">صاحب حساب:</span> {{ $selectedPayment->account_holder }}</div>
+                                @endif
+                                @if($selectedPayment->card_number)
+                                    <div><span class="text-ink-muted">شماره کارت:</span> <span dir="ltr">{{ $selectedPayment->card_number }}</span></div>
+                                @endif
+                                @if($selectedPayment->account_number)
+                                    <div><span class="text-ink-muted">شماره حساب:</span> <span dir="ltr">{{ $selectedPayment->account_number }}</span></div>
+                                @endif
+                                @if($selectedPayment->sheba)
+                                    <div class="sm:col-span-2"><span class="text-ink-muted">شبا:</span> <span dir="ltr">{{ $selectedPayment->sheba }}</span></div>
+                                @endif
+                                <div class="sm:col-span-2"><span class="text-ink-muted">مبلغ قابل پرداخت:</span> <strong>{{ number_format($total) }} {{ $currencyLabel }}</strong></div>
+                            </div>
+                            @if($selectedPayment->instructions)
+                                <p class="text-ink-muted whitespace-pre-line">{{ $selectedPayment->instructions }}</p>
+                            @endif
+                            <div>
+                                <label class="label">کد پیگیری / ۴ رقم آخر کارت مبدأ</label>
+                                <input class="input" wire:model="paymentReference" dir="ltr">
+                                @error('payment_reference') <p class="text-xs text-danger mt-1">{{ $message }}</p> @enderror
+                                @error('paymentReference') <p class="text-xs text-danger mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="label">یادداشت پرداخت (اختیاری)</label>
+                                <textarea class="input" rows="2" wire:model="paymentNote"></textarea>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($selectedPayment?->isCash())
+                        <div class="space-y-3 border-t border-line pt-4 text-sm">
+                            @if($selectedPayment->finance_phone)
+                                <p><span class="text-ink-muted">تلفن مالی:</span> <span dir="ltr">{{ $selectedPayment->finance_phone }}</span></p>
+                            @endif
+                            @if($selectedPayment->instructions)
+                                <p class="text-ink-muted whitespace-pre-line">{{ $selectedPayment->instructions }}</p>
+                            @endif
+                            <label class="flex items-start gap-2">
+                                <input type="checkbox" wire:model="cashAcknowledged" class="mt-1">
+                                <span>شرایط پرداخت نقدی را می‌پذیرم و برای هماهنگی اقدام می‌کنم.</span>
+                            </label>
+                            @error('cash_acknowledged') <p class="text-xs text-danger">{{ $message }}</p> @enderror
+                            @error('cashAcknowledged') <p class="text-xs text-danger">{{ $message }}</p> @enderror
+                            <div>
+                                <label class="label">یادداشت پرداخت (اختیاری)</label>
+                                <textarea class="input" rows="2" wire:model="paymentNote"></textarea>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($selectedPayment?->isOnline() && $selectedPayment->instructions)
+                        <p class="text-sm text-ink-muted border-t border-line pt-4 whitespace-pre-line">{{ $selectedPayment->instructions }}</p>
+                    @endif
+                </div>
+            @endif
+
             <div class="flex justify-between gap-3">
                 @if($step > 1)
                     <button type="button" class="btn-secondary" wire:click="previousStep">قبلی</button>
@@ -151,7 +235,17 @@
                 @if($step < 5)
                     <button type="button" class="btn-primary" wire:click="nextStep">ادامه</button>
                 @else
-                    <button type="button" class="btn-primary" wire:click="placeOrder" wire:loading.attr="disabled">پرداخت آنلاین</button>
+                    <button type="button" class="btn-primary" wire:click="placeOrder" wire:loading.attr="disabled">
+                        @if($selectedPayment?->isOnline())
+                            پرداخت آنلاین
+                        @elseif($selectedPayment?->isCardTransfer())
+                            ثبت و اعلام واریز
+                        @elseif($selectedPayment?->isCash())
+                            ثبت سفارش نقدی
+                        @else
+                            ثبت سفارش
+                        @endif
+                    </button>
                 @endif
             </div>
         </div>

@@ -7,6 +7,7 @@ use App\Modules\Customers\Models\CustomerAddress;
 use App\Modules\Customers\Services\CustomerAddressService;
 use App\Modules\Discounts\Services\CouponService;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Payments\Services\PaymentMethodService;
 use App\Modules\Payments\Services\PaymentService;
 use App\Modules\Shipping\Services\ShippingService;
 use Illuminate\Support\Facades\Auth;
@@ -42,6 +43,14 @@ class CheckoutPage extends Component
 
     public ?int $shippingMethodId = null;
 
+    public ?int $paymentMethodId = null;
+
+    public string $paymentReference = '';
+
+    public string $paymentNote = '';
+
+    public bool $cashAcknowledged = false;
+
     public string $couponCode = '';
 
     public ?int $appliedDiscount = null;
@@ -50,7 +59,7 @@ class CheckoutPage extends Component
 
     public string $clientToken;
 
-    public function mount(CartService $cartService): void
+    public function mount(CartService $cartService, PaymentMethodService $paymentMethods): void
     {
         $cart = $cartService->getOrCreateForUser(Auth::user());
 
@@ -70,6 +79,11 @@ class CheckoutPage extends Component
 
         if ($defaultAddress) {
             $this->customerAddressId = $defaultAddress->id;
+        }
+
+        $firstPayment = $paymentMethods->listActiveMethods()->first();
+        if ($firstPayment) {
+            $this->paymentMethodId = $firstPayment->id;
         }
     }
 
@@ -135,8 +149,12 @@ class CheckoutPage extends Component
         PaymentService $payments,
         ShippingService $shipping,
         CustomerAddressService $addressBook,
+        PaymentMethodService $paymentMethods,
     ) {
+        $this->step = 5;
         $this->validateCurrentStep();
+
+        $selectedPayment = $paymentMethods->findActive((int) $this->paymentMethodId);
 
         $coupon = $this->couponCode !== '' ? trim($this->couponCode) : null;
         $customerAddressId = $this->useNewAddress ? null : $this->customerAddressId;
@@ -167,6 +185,10 @@ class CheckoutPage extends Component
                 'postal_code' => $this->postalCode,
                 'address' => $this->address,
                 'shipping_method_id' => (int) $this->shippingMethodId,
+                'payment_method_id' => (int) $this->paymentMethodId,
+                'payment_reference' => $this->paymentReference,
+                'payment_note' => $this->paymentNote ?: null,
+                'cash_acknowledged' => $this->cashAcknowledged,
                 'coupon_code' => $coupon,
                 'notes' => $this->notes ?: null,
                 'client_token' => $this->clientToken,
@@ -175,18 +197,24 @@ class CheckoutPage extends Component
             throw $e;
         }
 
-        $payment = $payments->createPaymentForOrder($order, Auth::user());
+        if ($selectedPayment->isOnline()) {
+            $payment = $payments->createPaymentForOrder($order, Auth::user());
 
-        try {
-            $redirectUrl = $payments->redirectToGateway($payment);
-        } catch (ValidationException $e) {
-            throw $e;
+            try {
+                $redirectUrl = $payments->redirectToGateway($payment);
+            } catch (ValidationException $e) {
+                throw $e;
+            }
+
+            return redirect()->away($redirectUrl);
         }
 
-        return redirect()->away($redirectUrl);
+        session()->flash('status', 'سفارش ثبت شد و در انتظار تأیید پرداخت است.');
+
+        return $this->redirect(route('account.orders.show', $order), navigate: true);
     }
 
-    public function render(CartService $cartService, ShippingService $shipping)
+    public function render(CartService $cartService, ShippingService $shipping, PaymentMethodService $paymentMethods)
     {
         $cart = $cartService->getOrCreateForUser(Auth::user());
         $cart->load(['items.product', 'items.productVariant']);
@@ -217,6 +245,9 @@ class CheckoutPage extends Component
             ->orderByDesc('is_default')
             ->get();
 
+        $paymentMethodList = $paymentMethods->listActiveMethods();
+        $selectedPayment = $paymentMethodList->firstWhere('id', $this->paymentMethodId);
+
         return view('livewire.checkout.checkout-page', [
             'cartItems' => $cart->items,
             'subtotal' => $subtotal,
@@ -225,6 +256,8 @@ class CheckoutPage extends Component
             'total' => $total,
             'shippingMethods' => $shipping->listActiveMethods(),
             'selectedMethod' => $selectedMethod,
+            'paymentMethods' => $paymentMethodList,
+            'selectedPayment' => $selectedPayment,
             'addresses' => $addresses,
             'currencyLabel' => config('aale.currency_label', 'ریال'),
         ]);
@@ -241,6 +274,14 @@ class CheckoutPage extends Component
                 'shippingMethodId' => ['required', 'integer'],
             ], [
                 'shippingMethodId.required' => 'روش ارسال را انتخاب کنید.',
+            ]);
+        }
+
+        if ($this->step === 5) {
+            $this->validate([
+                'paymentMethodId' => ['required', 'integer'],
+            ], [
+                'paymentMethodId.required' => 'روش پرداخت را انتخاب کنید.',
             ]);
         }
     }

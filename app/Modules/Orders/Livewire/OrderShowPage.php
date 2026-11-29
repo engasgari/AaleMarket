@@ -33,8 +33,8 @@ class OrderShowPage extends Component
             abort(403);
         }
 
-        if (! $this->order->isAwaitingPayment()) {
-            $this->dispatch('toast', message: 'این سفارش قابل پرداخت نیست.', type: 'error');
+        if (! $this->order->isAwaitingPayment() || ! $this->order->usesOnlinePayment()) {
+            $this->dispatch('toast', message: 'این سفارش قابل پرداخت آنلاین نیست.', type: 'error');
 
             return null;
         }
@@ -77,20 +77,8 @@ class OrderShowPage extends Component
 
     public function render()
     {
-        $statusLabel = match ($this->order->status->value) {
-            'pending_payment' => 'در انتظار پرداخت',
-            'paid' => 'پرداخت‌شده',
-            'processing' => 'در حال پردازش',
-            'preparing_shipment' => 'آماده‌سازی ارسال',
-            'shipped' => 'ارسال‌شده',
-            'delivered' => 'تحویل‌شده',
-            'cancelled' => 'لغو شده',
-            'refunded' => 'مرجوعی',
-            default => $this->order->status->value,
-        };
-
         return view('livewire.orders.order-show-page', [
-            'statusLabel' => $statusLabel,
+            'statusLabel' => $this->order->status->label(),
             'currencyLabel' => config('aale.currency_label', 'ریال'),
         ])->title('سفارش '.$this->order->order_number.' | آله مارکت');
     }

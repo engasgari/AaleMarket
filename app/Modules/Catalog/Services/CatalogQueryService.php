@@ -118,39 +118,45 @@ class CatalogQueryService
      *     cta: string,
      *     url: string,
      *     image: ?string,
-     *     price_label: ?string
+     *     price_label: ?string,
+     *     theme: array{from: string, to: string, accent: string, soft: string, pattern: string, badge: string}
      * }>
      */
     public function homeBannerSlides(int $productLimit = 3, int $categoryLimit = 2): array
     {
         $slides = [];
         $currency = (string) config('aale.currency_label', 'ریال');
+        $themeIndex = 0;
 
         foreach ($this->featuredProducts($productLimit) as $product) {
             $slides[] = [
                 'type' => 'product',
-                'eyebrow' => 'محصول ویژه آله مارکت',
+                'eyebrow' => 'پیشنهاد ویژه',
                 'title' => (string) $product->name,
                 'subtitle' => (string) ($product->short_description ?: 'تجهیزات هوشمند برای خانه و کسب‌وکار'),
-                'cta' => 'مشاهده محصول',
+                'cta' => 'خرید این محصول',
                 'url' => route('products.show', $product),
                 'image' => $product->mainImageUrl(),
                 'price_label' => number_format($product->finalPrice()).' '.$currency,
+                'theme' => $this->bannerThemeForProduct($product, $themeIndex),
             ];
+            $themeIndex++;
         }
 
         foreach ($this->featuredParentCategories($categoryLimit) as $category) {
             $sample = $category->products->first();
             $slides[] = [
                 'type' => 'category',
-                'eyebrow' => 'دسته‌بندی',
+                'eyebrow' => 'کاوش دسته‌بندی',
                 'title' => (string) $category->name,
-                'subtitle' => 'مرور محصولات این دسته در آله مارکت',
+                'subtitle' => 'مجموعه‌ای از محصولات منتخب این دسته را همین حالا ببینید',
                 'cta' => 'ورود به دسته',
                 'url' => route('categories.show', $category),
-                'image' => $sample?->mainImageUrl(),
+                'image' => $sample?->mainImageUrl() ?: asset('images/banners/home-hero-smart.jpg'),
                 'price_label' => null,
+                'theme' => $this->bannerThemeForCategory($category, $themeIndex),
             ];
+            $themeIndex++;
         }
 
         if ($slides === []) {
@@ -163,10 +169,108 @@ class CatalogQueryService
                 'url' => route('products.index'),
                 'image' => asset('images/banners/home-hero-smart.jpg'),
                 'price_label' => null,
+                'theme' => $this->bannerThemePalette()[0],
             ];
         }
 
         return $slides;
+    }
+
+    /**
+     * @return list<array{from: string, to: string, accent: string, soft: string, pattern: string, badge: string}>
+     */
+    private function bannerThemePalette(): array
+    {
+        return [
+            [
+                'from' => '#0F1C33',
+                'to' => '#1F4E79',
+                'accent' => '#7DD3FC',
+                'soft' => 'rgba(125, 211, 252, 0.18)',
+                'pattern' => 'grid',
+                'badge' => 'هوشمند',
+            ],
+            [
+                'from' => '#102A27',
+                'to' => '#0F766E',
+                'accent' => '#5EEAD4',
+                'soft' => 'rgba(94, 234, 212, 0.18)',
+                'pattern' => 'dots',
+                'badge' => 'منتخب',
+            ],
+            [
+                'from' => '#2A210F',
+                'to' => '#B45309',
+                'accent' => '#FCD34D',
+                'soft' => 'rgba(252, 211, 77, 0.18)',
+                'pattern' => 'waves',
+                'badge' => 'پرفروش',
+            ],
+            [
+                'from' => '#111827',
+                'to' => '#1E3A5F',
+                'accent' => '#93C5FD',
+                'soft' => 'rgba(147, 197, 253, 0.16)',
+                'pattern' => 'diagonal',
+                'badge' => 'شبکه',
+            ],
+            [
+                'from' => '#1C1917',
+                'to' => '#7F1D1D',
+                'accent' => '#FCA5A5',
+                'soft' => 'rgba(252, 165, 165, 0.16)',
+                'pattern' => 'rings',
+                'badge' => 'امنیت',
+            ],
+        ];
+    }
+
+    /**
+     * @return array{from: string, to: string, accent: string, soft: string, pattern: string, badge: string}
+     */
+    private function bannerThemeForProduct(Product $product, int $index): array
+    {
+        $palette = $this->bannerThemePalette();
+        $haystack = mb_strtolower($product->slug.' '.$product->name);
+
+        if (str_contains($haystack, 'priz') || str_contains($haystack, 'پریز')) {
+            return $palette[0];
+        }
+        if (str_contains($haystack, 'ghalade') || str_contains($haystack, 'قلاده')) {
+            return $palette[1];
+        }
+        if (str_contains($haystack, 'ups')) {
+            return $palette[2];
+        }
+        if (str_contains($haystack, 'switch') || str_contains($haystack, 'شبکه') || str_contains($haystack, 'router')) {
+            return $palette[3];
+        }
+        if (str_contains($haystack, 'cctv') || str_contains($haystack, 'دوربین')) {
+            return $palette[4];
+        }
+
+        return $palette[$index % count($palette)];
+    }
+
+    /**
+     * @return array{from: string, to: string, accent: string, soft: string, pattern: string, badge: string}
+     */
+    private function bannerThemeForCategory(Category $category, int $index): array
+    {
+        $palette = $this->bannerThemePalette();
+        $haystack = mb_strtolower($category->slug.' '.$category->name);
+
+        if (str_contains($haystack, 'houshmand') || str_contains($haystack, 'هوشمند')) {
+            return $palette[0];
+        }
+        if (str_contains($haystack, 'shabake') || str_contains($haystack, 'شبکه')) {
+            return $palette[3];
+        }
+        if (str_contains($haystack, 'cctv') || str_contains($haystack, 'دوربین')) {
+            return $palette[4];
+        }
+
+        return $palette[$index % count($palette)];
     }
 
     public function featuredParentCategories(int $limit = 8): Collection

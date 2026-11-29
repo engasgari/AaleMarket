@@ -101,7 +101,66 @@
     }
 
     .home-banner {
-        border-radius: 0.85rem;
+        border-radius: 0.95rem;
+    }
+
+    .home-banner__glow {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+    }
+
+    .home-banner__pattern {
+        pointer-events: none;
+        position: absolute;
+        inset: 0;
+        opacity: 0.28;
+    }
+
+    .home-banner__pattern--grid {
+        background-image:
+            linear-gradient(var(--banner-accent) 1px, transparent 1px),
+            linear-gradient(90deg, var(--banner-accent) 1px, transparent 1px);
+        background-size: 28px 28px;
+        mask-image: linear-gradient(120deg, transparent 10%, black 45%, transparent 85%);
+    }
+
+    .home-banner__pattern--dots {
+        background-image: radial-gradient(circle, var(--banner-accent) 1.2px, transparent 1.3px);
+        background-size: 18px 18px;
+        mask-image: radial-gradient(circle at 75% 40%, black 20%, transparent 70%);
+    }
+
+    .home-banner__pattern--waves {
+        background-image: repeating-linear-gradient(
+            -18deg,
+            transparent,
+            transparent 12px,
+            color-mix(in srgb, var(--banner-accent) 55%, transparent) 12px,
+            color-mix(in srgb, var(--banner-accent) 55%, transparent) 13px
+        );
+        mask-image: linear-gradient(90deg, transparent, black 35%, transparent);
+    }
+
+    .home-banner__pattern--diagonal {
+        background-image: repeating-linear-gradient(
+            135deg,
+            transparent 0 10px,
+            color-mix(in srgb, var(--banner-accent) 45%, transparent) 10px 11px
+        );
+        mask-image: linear-gradient(to left, black, transparent 70%);
+    }
+
+    .home-banner__pattern--rings {
+        background-image: radial-gradient(circle at 70% 50%, transparent 28%, var(--banner-accent) 29%, transparent 30%),
+            radial-gradient(circle at 70% 50%, transparent 42%, var(--banner-accent) 43%, transparent 44%),
+            radial-gradient(circle at 70% 50%, transparent 56%, var(--banner-accent) 57%, transparent 58%);
+        opacity: 0.22;
+    }
+
+    .home-banner__frame {
+        transform: rotate(2deg);
+        backdrop-filter: blur(2px);
     }
 
     .home-banner__media img {

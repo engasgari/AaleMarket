@@ -7,20 +7,25 @@ use App\Modules\Customers\Models\CustomerAddress;
 use App\Modules\Customers\Services\CustomerAddressService;
 use App\Modules\Discounts\Services\CouponService;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Services\PaymentMethodService;
 use App\Modules\Payments\Services\PaymentService;
 use App\Modules\Shipping\Services\ShippingService;
+use App\Support\Livewire\DispatchesToasts;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Throwable;
 
 #[Layout('layouts.storefront')]
 #[Title('تسویه حساب | آله مارکت')]
 class CheckoutPage extends Component
 {
+    use DispatchesToasts;
+
     public int $step = 1;
 
     public ?int $customerAddressId = null;
@@ -93,8 +98,13 @@ class CheckoutPage extends Component
             return;
         }
 
-        if ($step > $this->step) {
-            $this->validateCurrentStep();
+        try {
+            if ($step > $this->step) {
+                $this->validateCurrentStep();
+            }
+        } catch (ValidationException $e) {
+            $this->toastValidation($e);
+            throw $e;
         }
 
         $this->step = $step;
@@ -102,7 +112,13 @@ class CheckoutPage extends Component
 
     public function nextStep(): void
     {
-        $this->validateCurrentStep();
+        try {
+            $this->validateCurrentStep();
+        } catch (ValidationException $e) {
+            $this->toastValidation($e);
+            throw $e;
+        }
+
         $this->step = min(5, $this->step + 1);
     }
 
@@ -113,69 +129,76 @@ class CheckoutPage extends Component
 
     public function applyCoupon(CartService $cartService, CouponService $coupons): void
     {
-        $this->validate([
-            'couponCode' => ['required', 'string', 'max:50'],
-        ], [
-            'couponCode.required' => 'کد تخفیف را وارد کنید.',
-        ]);
+        try {
+            $this->validate([
+                'couponCode' => ['required', 'string', 'max:50'],
+            ], [
+                'couponCode.required' => 'کد تخفیف را وارد کنید.',
+            ]);
 
-        $cart = $cartService->getOrCreateForUser(Auth::user());
-        $cart->load('items.product.categories');
-        $cartService->refreshLinePrices($cart);
-        $cart->refresh()->load('items');
+            $cart = $cartService->getOrCreateForUser(Auth::user());
+            $cart->load('items.product.categories');
+            $cartService->refreshLinePrices($cart);
+            $cart->refresh()->load('items');
 
-        $subtotal = $cartService->subtotal($cart);
+            $subtotal = $cartService->subtotal($cart);
 
-        $result = $coupons->validateAndCalculate(
-            trim($this->couponCode),
-            Auth::user(),
-            $subtotal,
-            $cart->items,
-        );
+            $result = $coupons->validateAndCalculate(
+                trim($this->couponCode),
+                Auth::user(),
+                $subtotal,
+                $cart->items,
+            );
 
-        $this->appliedDiscount = $result['discount_amount'];
-        session()->flash('status', 'کد تخفیف اعمال شد.');
+            $this->appliedDiscount = $result['discount_amount'];
+            $this->toastSuccess('کد تخفیف اعمال شد.');
+        } catch (ValidationException $e) {
+            $this->toastValidation($e);
+            throw $e;
+        } catch (Throwable $e) {
+            $this->toastThrowable($e, 'اعمال کد تخفیف ممکن نیست.');
+        }
     }
 
     public function removeCoupon(): void
     {
         $this->couponCode = '';
         $this->appliedDiscount = null;
+        $this->toastSuccess('کد تخفیف حذف شد.');
     }
 
     public function placeOrder(
-        CartService $cartService,
         OrderService $orders,
         PaymentService $payments,
-        ShippingService $shipping,
         CustomerAddressService $addressBook,
         PaymentMethodService $paymentMethods,
     ) {
         $this->step = 5;
-        $this->validateCurrentStep();
-
-        $selectedPayment = $paymentMethods->findActive((int) $this->paymentMethodId);
-
-        $coupon = $this->couponCode !== '' ? trim($this->couponCode) : null;
-        $customerAddressId = $this->useNewAddress ? null : $this->customerAddressId;
-
-        if ($this->useNewAddress && $this->saveNewAddress) {
-            $saved = $addressBook->create(Auth::user(), [
-                'title' => 'آدرس سفارش',
-                'recipient_name' => $this->recipientName,
-                'recipient_mobile' => $this->recipientMobile,
-                'province' => $this->province,
-                'city' => $this->city,
-                'postal_code' => $this->postalCode,
-                'address' => $this->address,
-                'is_default' => ! Auth::user()->addresses()->exists(),
-            ]);
-            $customerAddressId = $saved->id;
-            $this->customerAddressId = $saved->id;
-            $this->useNewAddress = false;
-        }
 
         try {
+            $this->validateCurrentStep();
+            $selectedPayment = $paymentMethods->findActive((int) $this->paymentMethodId);
+            $this->validatePaymentDetails($selectedPayment);
+
+            $coupon = $this->couponCode !== '' ? trim($this->couponCode) : null;
+            $customerAddressId = $this->useNewAddress ? null : $this->customerAddressId;
+
+            if ($this->useNewAddress && $this->saveNewAddress) {
+                $saved = $addressBook->create(Auth::user(), [
+                    'title' => 'آدرس سفارش',
+                    'recipient_name' => $this->recipientName,
+                    'recipient_mobile' => $this->recipientMobile,
+                    'province' => $this->province,
+                    'city' => $this->city,
+                    'postal_code' => $this->postalCode,
+                    'address' => $this->address,
+                    'is_default' => ! Auth::user()->addresses()->exists(),
+                ]);
+                $customerAddressId = $saved->id;
+                $this->customerAddressId = $saved->id;
+                $this->useNewAddress = false;
+            }
+
             $order = $orders->createFromCart(Auth::user(), [
                 'customer_address_id' => $customerAddressId,
                 'recipient_name' => $this->recipientName,
@@ -193,25 +216,26 @@ class CheckoutPage extends Component
                 'notes' => $this->notes ?: null,
                 'client_token' => $this->clientToken,
             ]);
-        } catch (ValidationException $e) {
-            throw $e;
-        }
 
-        if ($selectedPayment->isOnline()) {
-            $payment = $payments->createPaymentForOrder($order, Auth::user());
-
-            try {
+            if ($selectedPayment->isOnline()) {
+                $payment = $payments->createPaymentForOrder($order, Auth::user());
                 $redirectUrl = $payments->redirectToGateway($payment);
-            } catch (ValidationException $e) {
-                throw $e;
+
+                return redirect()->away($redirectUrl);
             }
 
-            return redirect()->away($redirectUrl);
+            $this->toastSuccess('سفارش ثبت شد و در انتظار تأیید پرداخت است.');
+            session()->flash('status', 'سفارش ثبت شد و در انتظار تأیید پرداخت است.');
+
+            return $this->redirect(route('account.orders.show', $order), navigate: true);
+        } catch (ValidationException $e) {
+            $this->toastValidation($e);
+            throw $e;
+        } catch (Throwable $e) {
+            $this->toastThrowable($e, 'ثبت سفارش ممکن نیست. لطفاً دوباره تلاش کنید.');
+
+            return null;
         }
-
-        session()->flash('status', 'سفارش ثبت شد و در انتظار تأیید پرداخت است.');
-
-        return $this->redirect(route('account.orders.show', $order), navigate: true);
     }
 
     public function render(CartService $cartService, ShippingService $shipping, PaymentMethodService $paymentMethods)
@@ -246,7 +270,7 @@ class CheckoutPage extends Component
             ->get();
 
         $paymentMethodList = $paymentMethods->listActiveMethods();
-        $selectedPayment = $paymentMethodList->firstWhere('id', $this->paymentMethodId);
+        $selectedPayment = $paymentMethodList->firstWhere('id', (int) $this->paymentMethodId);
 
         return view('livewire.checkout.checkout-page', [
             'cartItems' => $cart->items,
@@ -282,6 +306,26 @@ class CheckoutPage extends Component
                 'paymentMethodId' => ['required', 'integer'],
             ], [
                 'paymentMethodId.required' => 'روش پرداخت را انتخاب کنید.',
+            ]);
+        }
+    }
+
+    private function validatePaymentDetails(PaymentMethod $method): void
+    {
+        if ($method->isCardTransfer()) {
+            $this->validate([
+                'paymentReference' => ['required', 'string', 'min:4', 'max:120'],
+            ], [
+                'paymentReference.required' => 'کد پیگیری یا ۴ رقم آخر کارت مبدأ را وارد کنید.',
+                'paymentReference.min' => 'کد پیگیری باید حداقل ۴ کاراکتر باشد.',
+            ]);
+        }
+
+        if ($method->isCash()) {
+            $this->validate([
+                'cashAcknowledged' => ['accepted'],
+            ], [
+                'cashAcknowledged.accepted' => 'برای پرداخت نقدی باید شرایط را تأیید کنید.',
             ]);
         }
     }

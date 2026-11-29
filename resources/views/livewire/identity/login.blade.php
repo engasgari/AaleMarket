@@ -12,11 +12,7 @@
             </button>
         </div>
 
-        @if (session('status'))
-            <div class="mt-4 border border-line bg-surface-secondary px-4 py-3 text-sm text-ink">
-                {{ session('status') }}
-            </div>
-        @endif
+        @include('livewire.catalog.partials.flash')
 
         <div class="mt-6 space-y-4">
             <div>

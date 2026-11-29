@@ -297,7 +297,7 @@ class OrderService
 
             if (mb_strlen($reference) < 4) {
                 throw ValidationException::withMessages([
-                    'payment_reference' => 'کد پیگیری یا ۴ رقم آخر کارت مبدأ را وارد کنید.',
+                    'paymentReference' => 'کد پیگیری یا ۴ رقم آخر کارت مبدأ را وارد کنید.',
                 ]);
             }
 
@@ -313,7 +313,7 @@ class OrderService
         if ($method->isCash()) {
             if (empty($input['cash_acknowledged'])) {
                 throw ValidationException::withMessages([
-                    'cash_acknowledged' => 'برای پرداخت نقدی باید شرایط را تأیید کنید.',
+                    'cashAcknowledged' => 'برای پرداخت نقدی باید شرایط را تأیید کنید.',
                 ]);
             }
 

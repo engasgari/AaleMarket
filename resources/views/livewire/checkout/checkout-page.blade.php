@@ -145,6 +145,12 @@
                 <div class="card-surface p-5 space-y-4">
                     <h2 class="text-lg font-medium">روش پرداخت</h2>
 
+                    @if ($errors->any())
+                        <div class="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+                            {{ $errors->first() }}
+                        </div>
+                    @endif
+
                     @forelse($paymentMethods as $method)
                         <label class="flex gap-3 border border-line p-3 cursor-pointer {{ (int) $paymentMethodId === (int) $method->id ? 'border-primary bg-surface-secondary' : '' }}">
                             <input type="radio" wire:model.live="paymentMethodId" value="{{ $method->id }}">

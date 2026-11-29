@@ -6,6 +6,7 @@ use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderStatusHistory;
 use App\Modules\Orders\Services\OrderService;
+use App\Support\Livewire\DispatchesToasts;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -14,6 +15,8 @@ use Livewire\Component;
 #[Layout('layouts.admin')]
 class OrderShow extends Component
 {
+    use DispatchesToasts;
+
     public Order $order;
 
     public string $newStatus = '';
@@ -55,6 +58,7 @@ class OrderShow extends Component
         ]);
 
         $this->order->refresh()->load(['user', 'address', 'items', 'payments', 'paymentMethod', 'statusHistories.user']);
+        $this->toastSuccess('وضعیت سفارش به‌روزرسانی شد.');
         session()->flash('status', 'وضعیت سفارش به‌روزرسانی شد.');
     }
 
@@ -65,13 +69,14 @@ class OrderShow extends Component
         try {
             $orders->confirmManualPayment($this->order, auth()->id(), $this->statusNote ?: null);
         } catch (ValidationException $e) {
-            session()->flash('error', collect($e->errors())->flatten()->first() ?: 'تأیید پرداخت ممکن نیست.');
+            $this->toastValidation($e);
 
             return;
         }
 
         $this->order->refresh()->load(['user', 'address', 'items', 'payments', 'paymentMethod', 'statusHistories.user']);
         $this->newStatus = $this->order->status->value;
+        $this->toastSuccess('پرداخت سفارش تأیید شد.');
         session()->flash('status', 'پرداخت سفارش تأیید شد.');
     }
 

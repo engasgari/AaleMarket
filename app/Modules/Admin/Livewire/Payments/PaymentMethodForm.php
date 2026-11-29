@@ -4,14 +4,18 @@ namespace App\Modules\Admin\Livewire\Payments;
 
 use App\Modules\Payments\Enums\PaymentMethodType;
 use App\Modules\Payments\Models\PaymentMethod;
+use App\Support\Livewire\DispatchesToasts;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 #[Layout('layouts.admin')]
 class PaymentMethodForm extends Component
 {
+    use DispatchesToasts;
+
     public ?PaymentMethod $paymentMethod = null;
 
     public string $name = '';
@@ -102,7 +106,12 @@ class PaymentMethodForm extends Component
             $rules['instructions'] = ['required', 'string', 'max:5000'];
         }
 
-        $data = $this->validate($rules);
+        try {
+            $data = $this->validate($rules);
+        } catch (ValidationException $e) {
+            $this->toastValidation($e);
+            throw $e;
+        }
 
         $payload = [
             'name' => $data['name'],
@@ -126,6 +135,7 @@ class PaymentMethodForm extends Component
             $this->paymentMethod = PaymentMethod::query()->create($payload);
         }
 
+        $this->toastSuccess('روش پرداخت ذخیره شد.');
         session()->flash('status', 'روش پرداخت ذخیره شد.');
         $this->redirect(route('admin.payment-methods.edit', $this->paymentMethod), navigate: true);
     }

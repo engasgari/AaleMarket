@@ -75,6 +75,8 @@
         </div>
     </div>
 
+    @include('layouts.partials.toast-stack')
+
     @livewireScripts
     @stack('scripts')
 </body>

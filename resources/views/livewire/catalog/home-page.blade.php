@@ -90,10 +90,11 @@
 
                                 <div class="home-banner__media relative hidden items-center justify-center p-4 sm:flex sm:p-6">
                                     @if(! empty($slide['image']))
+                                        <div class="home-banner__product-glow" aria-hidden="true"></div>
                                         <img
-                                            src="{{ $slide['image'] }}"
+                                            src="{{ $slide['image'] }}?v=2"
                                             alt="{{ $slide['title'] }}"
-                                            class="relative z-10 max-h-[88%] max-w-[85%] object-contain drop-shadow-xl"
+                                            class="relative z-10 max-h-[90%] max-w-[88%] object-contain"
                                             @if($index === 0) fetchpriority="high" @else loading="lazy" @endif
                                         >
                                     @endif

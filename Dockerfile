@@ -10,9 +10,9 @@ RUN npm run build
 FROM php:8.4-fpm-alpine AS app
 
 RUN apk add --no-cache \
-    bash curl git unzip icu-dev libzip-dev oniguruma-dev libpng-dev libjpeg-turbo-dev freetype-dev \
+    bash curl git unzip icu-dev libzip-dev oniguruma-dev libpng-dev libjpeg-turbo-dev freetype-dev libxml2-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) pdo_mysql bcmath intl zip gd opcache \
+    && docker-php-ext-install -j$(nproc) pdo_mysql bcmath intl zip gd opcache soap \
     && rm -rf /var/cache/apk/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

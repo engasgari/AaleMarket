@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalog\Livewire;
 
+use App\Modules\Cart\Services\CartService;
 use App\Modules\Catalog\Livewire\Concerns\InteractsWithProductListing;
 use App\Modules\Catalog\Services\CatalogQueryService;
 use Livewire\Attributes\Layout;
@@ -31,7 +32,7 @@ class SearchPage extends Component
         }
     }
 
-    public function render(CatalogQueryService $catalog)
+    public function render(CatalogQueryService $catalog, CartService $cart)
     {
         $title = $this->search !== ''
             ? 'جستجو: '.$this->search.' | آله مارکت'
@@ -40,6 +41,7 @@ class SearchPage extends Component
         return view('livewire.catalog.search-page', [
             'products' => $this->paginatedProducts($catalog),
             'brands' => $catalog->activeBrandsForFilter(),
+            'cartQuantities' => $this->cartQuantities($cart),
         ])->layout('layouts.storefront', [
             'title' => $title,
             'metaDescription' => 'نتایج جستجو در آله مارکت',

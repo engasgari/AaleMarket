@@ -17,6 +17,7 @@
     @include('livewire.catalog.partials.product-grid', [
         'products' => $products,
         'quickAdd' => true,
+        'cartQuantities' => $cartQuantities,
         'emptyTitle' => 'نتیجه‌ای یافت نشد',
         'emptyText' => 'عبارت دیگری را امتحان کنید.',
     ])

@@ -8,6 +8,10 @@
     @include('livewire.catalog.partials.product-filters')
 
     <div class="mt-8">
-        @include('livewire.catalog.partials.product-grid', ['products' => $products, 'quickAdd' => true])
+        @include('livewire.catalog.partials.product-grid', [
+            'products' => $products,
+            'quickAdd' => true,
+            'cartQuantities' => $cartQuantities,
+        ])
     </div>
 </div>

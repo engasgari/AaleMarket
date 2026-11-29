@@ -24,22 +24,7 @@
                 @else
                     <a href="{{ route('login') }}" class="btn-ghost">ورود</a>
                 @endauth
-                @php
-                    $cartCount = (int) app(\App\Modules\Cart\Services\CartService::class)
-                        ->items()
-                        ->sum('quantity');
-                @endphp
-                <a
-                    href="{{ route('cart.index') }}"
-                    class="inline-flex min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-1.5 py-1 text-ink transition-colors hover:bg-surface-secondary"
-                    aria-label="سبد خرید"
-                    title="سبد خرید"
-                >
-                    <i class="fa-solid fa-cart-shopping text-xl" aria-hidden="true"></i>
-                    <span class="text-[11px] font-semibold leading-none text-black">
-                        {{ $cartCount > 99 ? '99+' : $cartCount }}
-                    </span>
-                </a>
+                <livewire:cart-badge wire:key="storefront-cart-badge" />
                 <a href="{{ route('search') }}" class="btn-ghost md:hidden" aria-label="جستجو">جستجو</a>
             </nav>
         </div>

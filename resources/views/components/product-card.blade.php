@@ -1,6 +1,7 @@
 @props([
     'product',
     'showQuickAdd' => false,
+    'cartQty' => 0,
 ])
 
 @php
@@ -11,10 +12,11 @@
     $listPrice = $product->hasDiscount() ? (int) $product->selling_price : null;
     $available = app(InventoryService::class)->availableQuantity((int) $product->id);
     $inStock = $available > 0;
+    $cartQty = (int) $cartQty;
 @endphp
 
 <article
-    {{ $attributes->merge(['class' => 'card-surface flex h-full flex-col overflow-hidden']) }}
+    {{ $attributes->merge(['class' => 'card-surface flex h-full flex-col overflow-hidden transition-all duration-150 hover:border-primary hover:shadow-md']) }}
     wire:key="product-card-{{ $product->id }}"
 >
     <a href="{{ route('products.show', $product) }}" class="block aspect-[4/3] bg-surface-secondary">
@@ -44,13 +46,24 @@
             @endif
 
             @if($showQuickAdd && $inStock)
-                <button
-                    type="button"
-                    wire:click="quickAdd({{ $product->id }})"
-                    class="btn-secondary px-3 py-1.5 text-xs"
-                >
-                    افزودن
-                </button>
+                <div class="flex items-center gap-2">
+                    @if($cartQty > 0)
+                        <span
+                            class="inline-flex flex-col items-center justify-center text-center"
+                            wire:key="qty-{{ $product->id }}-{{ $cartQty }}"
+                        >
+                            <span class="text-sm font-semibold leading-none text-primary tabular-nums">{{ $cartQty }}</span>
+                            <span class="mt-0.5 text-[9px] font-medium leading-none text-ink-muted">در سبد</span>
+                        </span>
+                    @endif
+                    <button
+                        type="button"
+                        wire:click="quickAdd({{ $product->id }})"
+                        class="btn-secondary px-3 py-1.5 text-xs"
+                    >
+                        افزودن
+                    </button>
+                </div>
             @endif
         </div>
     </div>

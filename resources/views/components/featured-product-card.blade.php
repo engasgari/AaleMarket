@@ -1,6 +1,7 @@
 @props([
     'product',
     'showQuickAdd' => true,
+    'cartQty' => 0,
 ])
 
 @php
@@ -12,6 +13,7 @@
     $listPrice = $product->hasDiscount() ? (int) $product->selling_price : null;
     $available = app(InventoryService::class)->availableQuantity((int) $product->id);
     $inStock = $available > 0;
+    $cartQty = (int) $cartQty;
 
     $kind = match (true) {
         str_contains($product->slug, 'priz') || str_contains($product->name, 'پریز') => 'outlet',
@@ -86,13 +88,24 @@
                 @endif
 
                 @if($showQuickAdd && $inStock)
-                    <button
-                        type="button"
-                        wire:click="quickAdd({{ $product->id }})"
-                        class="btn-primary px-4 py-2 text-xs"
-                    >
-                        افزودن به سبد
-                    </button>
+                    <div class="flex items-center gap-2">
+                        @if($cartQty > 0)
+                            <span
+                                class="inline-flex flex-col items-center justify-center text-center"
+                                wire:key="featured-qty-{{ $product->id }}-{{ $cartQty }}"
+                            >
+                                <span class="text-sm font-semibold leading-none text-primary tabular-nums">{{ $cartQty }}</span>
+                                <span class="mt-0.5 text-[9px] font-medium leading-none text-ink-muted">در سبد</span>
+                            </span>
+                        @endif
+                        <button
+                            type="button"
+                            wire:click="quickAdd({{ $product->id }})"
+                            class="btn-primary px-4 py-2 text-xs"
+                        >
+                            افزودن
+                        </button>
+                    </div>
                 @endif
             </div>
         </div>

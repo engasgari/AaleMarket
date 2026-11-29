@@ -168,6 +168,33 @@ class CartService
         return $cart->items()->with(['product.brand', 'productVariant'])->get();
     }
 
+    public function count(?Cart $cart = null): int
+    {
+        return (int) $this->items($cart)->sum('quantity');
+    }
+
+    /**
+     * Quantities keyed by product_id (variants of same product are summed).
+     *
+     * @return array<int, int>
+     */
+    public function quantitiesByProductId(?Cart $cart = null): array
+    {
+        $map = [];
+
+        foreach ($this->items($cart) as $item) {
+            $productId = (int) $item->product_id;
+            $map[$productId] = ($map[$productId] ?? 0) + (int) $item->quantity;
+        }
+
+        return $map;
+    }
+
+    public function quantityForProduct(int $productId, ?Cart $cart = null): int
+    {
+        return (int) ($this->quantitiesByProductId($cart)[$productId] ?? 0);
+    }
+
     public function subtotal(?Cart $cart = null): int
     {
         $cart ??= $this->resolveCart();

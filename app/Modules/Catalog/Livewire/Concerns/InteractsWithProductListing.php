@@ -4,6 +4,7 @@ namespace App\Modules\Catalog\Livewire\Concerns;
 
 use App\Modules\Cart\Services\CartService;
 use App\Modules\Catalog\Services\CatalogQueryService;
+use Livewire\Attributes\On;
 use Livewire\WithPagination;
 
 trait InteractsWithProductListing
@@ -11,6 +12,12 @@ trait InteractsWithProductListing
     use WithPagination;
 
     protected string $paginationTheme = 'tailwind';
+
+    #[On('cart-updated')]
+    public function syncCartQuantities(): void
+    {
+        // Re-render listing so quantities beside Add stay in sync.
+    }
 
     public function updatedSearch(): void
     {
@@ -36,10 +43,17 @@ trait InteractsWithProductListing
     {
         try {
             $cart->addItem($productId, 1);
+            $this->dispatch('cart-updated');
             $this->dispatch('toast', message: 'محصول به سبد خرید اضافه شد.', type: 'success');
         } catch (\Throwable $e) {
             $this->dispatch('toast', message: $e->getMessage(), type: 'error');
         }
+    }
+
+    /** @return array<int, int> */
+    protected function cartQuantities(CartService $cart): array
+    {
+        return $cart->quantitiesByProductId();
     }
 
     protected function listingFilters(): array

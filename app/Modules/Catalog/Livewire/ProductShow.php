@@ -47,6 +47,7 @@ class ProductShow extends Component
 
         try {
             $cart->addItem((int) $this->product->id, $this->quantity, $this->variantId);
+            $this->dispatch('cart-updated');
             $this->dispatch('toast', message: 'محصول به سبد خرید اضافه شد.', type: 'success');
         } catch (\Throwable $e) {
             $this->dispatch('toast', message: $e->getMessage(), type: 'error');

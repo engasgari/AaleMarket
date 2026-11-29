@@ -24,6 +24,7 @@
             @include('livewire.catalog.partials.product-grid', [
                 'products' => $products,
                 'quickAdd' => true,
+                'cartQuantities' => $cartQuantities,
                 'emptyTitle' => 'محصولی در این دسته نیست',
                 'emptyText' => 'به‌زودی محصولات این دسته اضافه می‌شوند.',
             ])

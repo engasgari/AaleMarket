@@ -91,7 +91,11 @@
             @else
                 <div class="mx-auto grid max-w-5xl grid-cols-1 justify-items-stretch gap-6 sm:grid-cols-3">
                     @foreach($featuredProducts as $product)
-                        <x-featured-product-card :product="$product" :show-quick-add="true" />
+                        <x-featured-product-card
+                            :product="$product"
+                            :show-quick-add="true"
+                            :cart-qty="$cartQuantities[$product->id] ?? 0"
+                        />
                     @endforeach
                 </div>
             @endif
@@ -112,7 +116,11 @@
         @else
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach($newProducts as $product)
-                    <x-product-card :product="$product" :show-quick-add="true" />
+                    <x-product-card
+                        :product="$product"
+                        :show-quick-add="true"
+                        :cart-qty="$cartQuantities[$product->id] ?? 0"
+                    />
                 @endforeach
             </div>
         @endif

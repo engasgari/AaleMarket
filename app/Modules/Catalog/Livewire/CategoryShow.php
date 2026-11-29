@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalog\Livewire;
 
+use App\Modules\Cart\Services\CartService;
 use App\Modules\Catalog\Livewire\Concerns\InteractsWithProductListing;
 use App\Modules\Catalog\Services\CatalogQueryService;
 use App\Modules\Categories\Models\Category;
@@ -36,7 +37,7 @@ class CategoryShow extends Component
         $this->categoryId = $category->id;
     }
 
-    public function render(CatalogQueryService $catalog)
+    public function render(CatalogQueryService $catalog, CartService $cart)
     {
         $title = ($this->category->seo_title ?: $this->category->name).' | آله مارکت';
         $description = $this->category->seo_description
@@ -45,6 +46,7 @@ class CategoryShow extends Component
         return view('livewire.catalog.category-show', [
             'products' => $this->paginatedProducts($catalog),
             'brands' => $catalog->activeBrandsForFilter(),
+            'cartQuantities' => $this->cartQuantities($cart),
         ])->layout('layouts.storefront', [
             'title' => $title,
             'metaDescription' => $description,

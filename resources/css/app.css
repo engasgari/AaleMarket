@@ -41,6 +41,14 @@
         @apply text-inherit no-underline;
     }
 
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    a.btn-primary,
+    a.btn-secondary,
+    a.btn-ghost {
+        cursor: pointer;
+    }
+
     [x-cloak] {
         display: none !important;
     }
@@ -56,23 +64,32 @@
     }
 
     .btn {
-        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:translate-y-0;
     }
 
     .btn-primary {
-        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-primary text-white hover:bg-primary-dark;
+        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:translate-y-0 bg-primary text-white shadow-sm;
+        @apply hover:bg-primary-dark hover:shadow-md hover:-translate-y-0.5;
+        @apply active:translate-y-0 active:bg-primary-dark active:shadow-sm;
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-light focus-visible:ring-offset-2;
     }
 
     .btn-secondary {
-        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 border border-line bg-surface text-ink hover:bg-surface-secondary;
+        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:translate-y-0 border border-line bg-surface text-ink;
+        @apply hover:border-primary hover:bg-primary hover:text-white hover:shadow-md hover:-translate-y-0.5;
+        @apply active:translate-y-0 active:bg-primary-dark active:text-white;
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2;
     }
 
     .btn-ghost {
-        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 text-ink-muted hover:bg-surface-secondary hover:text-ink;
+        @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:translate-y-0 text-ink-muted;
+        @apply hover:bg-primary/10 hover:text-primary hover:ring-1 hover:ring-primary/25;
+        @apply active:bg-primary/15;
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2;
     }
 
     .input {
-        @apply w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
+        @apply w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30;
     }
 
     .label {
@@ -104,6 +121,87 @@
 
     .home-hero__cta {
         animation-delay: 0.32s;
+    }
+
+    /* Behyn Petro–style cart side dock (RTL: inset-inline-end = left) */
+    .cart-dock {
+        @apply fixed z-[70] flex flex-col overflow-hidden border border-line bg-surface;
+        inset-inline-end: 0;
+        top: 4.25rem;
+        bottom: 0.75rem;
+        width: min(18.5rem, calc(100vw - 2.75rem));
+        max-width: calc(100vw - 0.5rem);
+        border-start-start-radius: 0.9rem;
+        border-end-start-radius: 0.9rem;
+        box-shadow: 0 12px 36px rgba(23, 43, 77, 0.14);
+        transition:
+            width 0.22s ease,
+            height 0.22s ease,
+            top 0.22s ease,
+            bottom 0.22s ease,
+            inset-inline-end 0.22s ease,
+            border-radius 0.22s ease,
+            box-shadow 0.22s ease;
+    }
+
+    .cart-dock.cart-dock--collapsed {
+        width: 2.5rem;
+    }
+
+    .cart-dock__tab {
+        @apply flex h-full w-full flex-col items-center justify-center gap-2 bg-surface-secondary px-1 py-3 text-ink transition hover:bg-primary/10;
+    }
+
+    .cart-dock__panel {
+        @apply flex h-full min-h-0 w-full flex-col;
+    }
+
+    @media (max-width: 1023px) {
+        .cart-dock.cart-dock--collapsed {
+            top: max(4.25rem, calc(3.5rem + env(safe-area-inset-top, 0px)));
+            bottom: auto;
+            width: auto;
+            height: auto;
+            max-width: none;
+            border-radius: 0;
+            border-start-start-radius: 0.85rem;
+            border-end-start-radius: 0.85rem;
+            box-shadow: 0 8px 24px rgba(23, 43, 77, 0.12);
+        }
+
+        .cart-dock--collapsed .cart-dock__tab {
+            @apply h-auto w-auto flex-row gap-1.5 px-2.5 py-2;
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .cart-dock {
+            top: 5.25rem;
+            bottom: auto;
+            inset-inline-end: 0.75rem;
+            width: min(17.5rem, calc(100vw - 1.5rem));
+            height: min(34rem, calc(100dvh - 6.5rem));
+            max-height: calc(100dvh - 6.5rem);
+            border-radius: 1rem;
+            box-shadow: 0 16px 40px rgba(23, 43, 77, 0.16);
+        }
+
+        .cart-dock.cart-dock--collapsed {
+            top: calc(5.25rem + 3.5rem);
+            bottom: auto;
+            inset-inline-end: 0;
+            width: 2.75rem;
+            height: auto;
+            max-height: none;
+            border-radius: 0;
+            border-start-start-radius: 0.85rem;
+            border-end-start-radius: 0.85rem;
+            box-shadow: 0 10px 28px rgba(23, 43, 77, 0.14);
+        }
+
+        .cart-dock--collapsed .cart-dock__tab {
+            @apply h-auto w-full flex-col gap-1.5 px-1 py-3;
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalog\Livewire;
 
+use App\Modules\Cart\Services\CartService;
 use App\Modules\Catalog\Livewire\Concerns\InteractsWithProductListing;
 use App\Modules\Catalog\Services\CatalogQueryService;
 use Livewire\Attributes\Layout;
@@ -32,11 +33,12 @@ class ProductIndex extends Component
         }
     }
 
-    public function render(CatalogQueryService $catalog)
+    public function render(CatalogQueryService $catalog, CartService $cart)
     {
         return view('livewire.catalog.product-index', [
             'products' => $this->paginatedProducts($catalog),
             'brands' => $catalog->activeBrandsForFilter(),
+            'cartQuantities' => $this->cartQuantities($cart),
         ])->layout('layouts.storefront', [
             'title' => 'محصولات | آله مارکت',
             'metaDescription' => 'لیست محصولات آله مارکت — تجهیزات الکترونیکی، شبکه و اتوماسیون صنعتی',

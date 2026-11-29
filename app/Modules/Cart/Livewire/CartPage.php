@@ -18,6 +18,7 @@ class CartPage extends Component
 
         try {
             $cart->updateItem($cartItemId, $quantity);
+            $this->dispatch('cart-updated');
             $this->dispatch('toast', message: 'سبد خرید به‌روزرسانی شد.', type: 'success');
         } catch (\Throwable $e) {
             $this->dispatch('toast', message: $e->getMessage(), type: 'error');
@@ -27,6 +28,7 @@ class CartPage extends Component
     public function remove(int $cartItemId, CartService $cart): void
     {
         $cart->removeItem($cartItemId);
+        $this->dispatch('cart-updated');
         $this->dispatch('toast', message: 'آیتم از سبد خرید حذف شد.', type: 'success');
     }
 

@@ -107,6 +107,68 @@ class CatalogQueryService
             ->get();
     }
 
+    /**
+     * Homepage banner slides built from featured products and parent categories.
+     *
+     * @return list<array{
+     *     type: string,
+     *     eyebrow: string,
+     *     title: string,
+     *     subtitle: string,
+     *     cta: string,
+     *     url: string,
+     *     image: ?string,
+     *     price_label: ?string
+     * }>
+     */
+    public function homeBannerSlides(int $productLimit = 3, int $categoryLimit = 2): array
+    {
+        $slides = [];
+        $currency = (string) config('aale.currency_label', 'ریال');
+
+        foreach ($this->featuredProducts($productLimit) as $product) {
+            $slides[] = [
+                'type' => 'product',
+                'eyebrow' => 'محصول ویژه آله مارکت',
+                'title' => (string) $product->name,
+                'subtitle' => (string) ($product->short_description ?: 'تجهیزات هوشمند برای خانه و کسب‌وکار'),
+                'cta' => 'مشاهده محصول',
+                'url' => route('products.show', $product),
+                'image' => $product->mainImageUrl(),
+                'price_label' => number_format($product->finalPrice()).' '.$currency,
+            ];
+        }
+
+        foreach ($this->featuredParentCategories($categoryLimit) as $category) {
+            $sample = $category->products->first();
+            $slides[] = [
+                'type' => 'category',
+                'eyebrow' => 'دسته‌بندی',
+                'title' => (string) $category->name,
+                'subtitle' => 'مرور محصولات این دسته در آله مارکت',
+                'cta' => 'ورود به دسته',
+                'url' => route('categories.show', $category),
+                'image' => $sample?->mainImageUrl(),
+                'price_label' => null,
+            ];
+        }
+
+        if ($slides === []) {
+            $slides[] = [
+                'type' => 'promo',
+                'eyebrow' => 'آله مارکت',
+                'title' => 'آینده‌ی هوشمند شما',
+                'subtitle' => 'تجهیزات هوشمند برای خانه و کسب‌وکار؛ کنترل، امنیت و پایداری.',
+                'cta' => 'مشاهده محصولات',
+                'url' => route('products.index'),
+                'image' => asset('images/banners/home-hero-smart.jpg'),
+                'price_label' => null,
+            ];
+        }
+
+        return $slides;
+    }
+
     public function featuredParentCategories(int $limit = 8): Collection
     {
         $categories = Category::query()

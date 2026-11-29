@@ -33,6 +33,7 @@ class HomePage extends Component
     public function render(CatalogQueryService $catalog, CartService $cart)
     {
         return view('livewire.catalog.home-page', [
+            'bannerSlides' => $catalog->homeBannerSlides(3, 2),
             'featuredCategories' => $catalog->featuredParentCategories(8),
             'featuredProducts' => $catalog->featuredProducts(3),
             'newProducts' => $catalog->newProducts(8),

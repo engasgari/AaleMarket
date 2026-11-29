@@ -100,27 +100,12 @@
         @apply border border-line bg-surface;
     }
 
-    .home-hero__media {
-        animation: home-hero-zoom 18s ease-out forwards;
+    .home-banner {
+        border-radius: 0.85rem;
     }
 
-    .home-hero__brand,
-    .home-hero__title,
-    .home-hero__copy,
-    .home-hero__cta {
-        animation: home-hero-rise 0.9s ease-out both;
-    }
-
-    .home-hero__title {
-        animation-delay: 0.12s;
-    }
-
-    .home-hero__copy {
-        animation-delay: 0.22s;
-    }
-
-    .home-hero__cta {
-        animation-delay: 0.32s;
+    .home-banner__media img {
+        animation: home-banner-fade 0.7s ease-out both;
     }
 
     /* Behyn Petro–style cart side dock (RTL: inset-inline-end = left) */
@@ -205,22 +190,13 @@
     }
 }
 
-@keyframes home-hero-zoom {
+@keyframes home-banner-fade {
     from {
-        transform: scale(1.06);
-    }
-    to {
-        transform: scale(1);
-    }
-}
-
-@keyframes home-hero-rise {
-    from {
-        opacity: 0;
-        transform: translateY(14px);
+        opacity: 0.65;
+        transform: scale(1.03);
     }
     to {
         opacity: 1;
-        transform: translateY(0);
+        transform: scale(1);
     }
 }

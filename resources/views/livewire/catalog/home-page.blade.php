@@ -1,28 +1,110 @@
 <div>
-    <section class="home-hero relative isolate min-h-[70vh] overflow-hidden border-b border-line">
-        <img
-            src="{{ asset('images/banners/home-hero-smart.jpg') }}"
-            alt=""
-            class="home-hero__media absolute inset-0 h-full w-full object-cover"
-            fetchpriority="high"
-        >
-        <div class="absolute inset-0 bg-gradient-to-l from-primary-dark/85 via-primary-dark/70 to-primary-dark/35"></div>
-
-        <div class="container-store relative flex min-h-[70vh] items-center py-16 sm:py-20">
-            <div class="max-w-2xl text-white">
-                <p class="home-hero__brand mb-4 text-3xl font-semibold tracking-tight sm:text-5xl">آله مارکت</p>
-                <h1 class="home-hero__title text-2xl font-medium leading-relaxed sm:text-3xl">آینده‌ی هوشمند شما</h1>
-                <p class="home-hero__copy mt-4 max-w-lg text-base leading-8 text-white/80">
-                    تجهیزات هوشمند برای خانه و کسب‌وکار؛ کنترل، امنیت و پایداری در یک فروشگاه.
-                </p>
-                <div class="home-hero__cta mt-8 flex flex-wrap gap-3">
-                    <a href="{{ route('products.index', ['sort' => 'featured']) }}" class="btn-primary bg-white text-primary hover:bg-white/90">
-                        مشاهده تجهیزات هوشمند
-                    </a>
-                    <a href="{{ route('categories.index') }}" class="btn-secondary border-white/30 bg-transparent text-white hover:bg-white/10">
-                        دسته‌بندی‌ها
-                    </a>
+    <section class="border-b border-line bg-surface-secondary py-5 sm:py-6">
+        <div class="container-store">
+            <div class="mb-4 flex items-end justify-between gap-3">
+                <div>
+                    <p class="text-lg font-semibold tracking-tight text-primary sm:text-xl">آله مارکت</p>
+                    <p class="mt-0.5 text-sm text-ink-muted">پیشنهادهای محصول و دسته‌بندی</p>
                 </div>
+            </div>
+
+            <div
+                class="home-banner relative overflow-hidden border border-line bg-primary-dark text-white"
+                x-data="{
+                    active: 0,
+                    count: {{ max(count($bannerSlides), 1) }},
+                    timer: null,
+                    next() { this.active = (this.active + 1) % this.count },
+                    prev() { this.active = (this.active - 1 + this.count) % this.count },
+                    go(i) { this.active = i },
+                    start() {
+                        this.stop()
+                        if (this.count < 2) return
+                        this.timer = setInterval(() => this.next(), 5000)
+                    },
+                    stop() {
+                        if (this.timer) { clearInterval(this.timer); this.timer = null }
+                    }
+                }"
+                x-init="start()"
+                @mouseenter="stop()"
+                @mouseleave="start()"
+            >
+                <div class="relative h-[14.5rem] sm:h-[17.5rem] lg:h-[19rem]">
+                    @foreach($bannerSlides as $index => $slide)
+                        <article
+                            wire:key="home-banner-{{ $index }}"
+                            class="absolute inset-0 grid transition-opacity duration-500 ease-out sm:grid-cols-[1.15fr_0.85fr]"
+                            x-show="active === {{ $index }}"
+                            x-transition:enter="transition ease-out duration-500"
+                            x-transition:enter-start="opacity-0"
+                            x-transition:enter-end="opacity-100"
+                            x-transition:leave="transition ease-in duration-300"
+                            x-transition:leave-start="opacity-100"
+                            x-transition:leave-end="opacity-0"
+                            @if($index !== 0) style="display: none" @endif
+                        >
+                            <div class="relative z-10 flex flex-col justify-center gap-3 px-5 py-5 sm:px-8 sm:py-7">
+                                <p class="text-xs font-medium text-white/70">{{ $slide['eyebrow'] }}</p>
+                                <h1 class="text-xl font-semibold leading-8 sm:text-2xl">{{ $slide['title'] }}</h1>
+                                <p class="max-w-xl text-sm leading-7 text-white/80 line-clamp-2">{{ $slide['subtitle'] }}</p>
+                                @if(! empty($slide['price_label']))
+                                    <p class="text-sm font-semibold text-white" dir="ltr">{{ $slide['price_label'] }}</p>
+                                @endif
+                                <div class="pt-1">
+                                    <a href="{{ $slide['url'] }}" class="btn-primary bg-white text-primary hover:bg-white/90">
+                                        {{ $slide['cta'] }}
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div class="home-banner__media relative hidden overflow-hidden sm:block">
+                                @if(! empty($slide['image']))
+                                    <img
+                                        src="{{ $slide['image'] }}"
+                                        alt="{{ $slide['title'] }}"
+                                        class="absolute inset-0 h-full w-full object-contain p-6"
+                                        @if($index === 0) fetchpriority="high" @else loading="lazy" @endif
+                                    >
+                                @else
+                                    <div class="absolute inset-0 bg-gradient-to-br from-primary-light to-primary-dark"></div>
+                                @endif
+                                <div class="pointer-events-none absolute inset-0 bg-gradient-to-l from-transparent via-transparent to-primary-dark/40"></div>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+
+                @if(count($bannerSlides) > 1)
+                    <div class="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center gap-2">
+                        @foreach($bannerSlides as $index => $slide)
+                            <button
+                                type="button"
+                                class="h-2 w-2 rounded-full transition"
+                                :class="active === {{ $index }} ? 'bg-white scale-110' : 'bg-white/40 hover:bg-white/70'"
+                                @click="go({{ $index }})"
+                                aria-label="اسلاید {{ $index + 1 }}"
+                            ></button>
+                        @endforeach
+                    </div>
+
+                    <button
+                        type="button"
+                        class="absolute start-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-primary-dark/50 text-white backdrop-blur-sm transition hover:bg-primary-dark/80"
+                        @click="prev()"
+                        aria-label="اسلاید قبلی"
+                    >
+                        <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
+                    </button>
+                    <button
+                        type="button"
+                        class="absolute end-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-primary-dark/50 text-white backdrop-blur-sm transition hover:bg-primary-dark/80"
+                        @click="next()"
+                        aria-label="اسلاید بعدی"
+                    >
+                        <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+                    </button>
+                @endif
             </div>
         </div>
     </section>

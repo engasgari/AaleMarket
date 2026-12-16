@@ -50,6 +50,7 @@ class RolePermissionSeeder extends Seeder
                     'products.*', 'categories.*', 'brands.*', 'inventory.*',
                     'orders.*', 'customers.*', 'payments.*', 'coupons.*',
                     'shipping.*', 'settings.*', 'sms.*', 'activity_logs.*',
+                    'users.*',
                 ],
             ],
             'product_manager' => [

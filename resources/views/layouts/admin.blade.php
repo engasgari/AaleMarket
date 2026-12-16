@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="https://unpkg.com/@majidh1/jalalidatepicker/dist/jalalidatepicker.min.css">
     @livewireStyles
 </head>
 <body class="min-h-screen bg-surface-secondary text-ink font-sans antialiased">
@@ -22,16 +23,19 @@
             </div>
             <nav class="space-y-0.5 p-3 text-sm">
                 @php
-                    $links = [
+                    $links = collect([
                         ['route' => 'admin.dashboard', 'label' => 'داشبورد', 'active' => request()->routeIs('admin.dashboard')],
                         ['route' => 'admin.products.index', 'label' => 'محصولات', 'active' => request()->routeIs('admin.products.*')],
+                        ['route' => 'admin.attributes.index', 'label' => 'مشخصات فنی', 'active' => request()->routeIs('admin.attributes.*')],
                         ['route' => 'admin.categories.index', 'label' => 'دسته‌بندی‌ها', 'active' => request()->routeIs('admin.categories.*')],
                         ['route' => 'admin.brands.index', 'label' => 'برندها', 'active' => request()->routeIs('admin.brands.*')],
                         ['route' => 'admin.warehouses.index', 'label' => 'انبارها', 'active' => request()->routeIs('admin.warehouses.*')],
                         ['route' => 'admin.inventory.index', 'label' => 'موجودی', 'active' => request()->routeIs('admin.inventory.index')],
+                        ['route' => 'admin.inventory.documents.index', 'label' => 'اسناد انبار', 'active' => request()->routeIs('admin.inventory.documents.*')],
                         ['route' => 'admin.inventory.movements', 'label' => 'گردش انبار', 'active' => request()->routeIs('admin.inventory.movements')],
                         ['route' => 'admin.orders.index', 'label' => 'سفارش‌ها', 'active' => request()->routeIs('admin.orders.*')],
                         ['route' => 'admin.customers.index', 'label' => 'مشتریان', 'active' => request()->routeIs('admin.customers.*')],
+                        ['route' => 'admin.users.index', 'label' => 'کاربران', 'active' => request()->routeIs('admin.users.*')],
                         ['route' => 'admin.coupons.index', 'label' => 'کدهای تخفیف', 'active' => request()->routeIs('admin.coupons.*')],
                         ['route' => 'admin.shipping.index', 'label' => 'روش‌های ارسال', 'active' => request()->routeIs('admin.shipping.*')],
                         ['route' => 'admin.payment-methods.index', 'label' => 'روش‌های پرداخت', 'active' => request()->routeIs('admin.payment-methods.*')],
@@ -39,7 +43,7 @@
                         ['route' => 'admin.sms-logs.index', 'label' => 'پیامک‌ها', 'active' => request()->routeIs('admin.sms-logs.*')],
                         ['route' => 'admin.activity-logs.index', 'label' => 'گزارش فعالیت', 'active' => request()->routeIs('admin.activity-logs.*')],
                         ['route' => 'admin.settings.index', 'label' => 'تنظیمات', 'active' => request()->routeIs('admin.settings.*')],
-                    ];
+                    ])->filter(fn ($link) => \Illuminate\Support\Facades\Route::has($link['route']))->values();
                 @endphp
                 @foreach ($links as $link)
                     <a href="{{ route($link['route']) }}"
@@ -78,6 +82,50 @@
     @include('layouts.partials.toast-stack')
 
     @livewireScripts
+    <script src="https://unpkg.com/@majidh1/jalalidatepicker/dist/jalalidatepicker.min.js"></script>
+    <script>
+        (function () {
+            const startPicker = () => {
+                if (window.jalaliDatepicker && typeof window.jalaliDatepicker.startWatch === 'function') {
+                    window.jalaliDatepicker.startWatch({
+                        time: false,
+                        date: true,
+                        hideAfterChange: true,
+                    });
+                }
+            };
+
+            const bindWarehouseDocDate = () => {
+                const input = document.getElementById('warehouse-doc-date-jalali');
+                if (!input || input.dataset.liveBound === '1') {
+                    return;
+                }
+                input.dataset.liveBound = '1';
+                const sync = () => {
+                    const root = input.closest('[wire\\:id]');
+                    const id = root ? root.getAttribute('wire:id') : null;
+                    const component = id && window.Livewire ? window.Livewire.find(id) : null;
+                    if (component) {
+                        component.set('document_date_jalali', input.value);
+                    }
+                };
+                input.addEventListener('change', sync);
+                input.addEventListener('input', sync);
+            };
+
+            document.addEventListener('DOMContentLoaded', () => {
+                startPicker();
+                bindWarehouseDocDate();
+            });
+            document.addEventListener('livewire:navigated', () => {
+                startPicker();
+                bindWarehouseDocDate();
+            });
+            document.addEventListener('livewire:init', () => {
+                Livewire.hook('morph.updated', () => queueMicrotask(bindWarehouseDocDate));
+            });
+        })();
+    </script>
     @stack('scripts')
 </body>
 </html>

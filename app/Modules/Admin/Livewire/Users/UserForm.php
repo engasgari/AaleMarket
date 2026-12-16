@@ -43,6 +43,9 @@ class UserForm extends Component
 
         if ($this->user) {
             $this->authorize('users.update');
+
+            abort_unless($this->user->isStaff(), 404);
+
             $this->name = (string) $this->user->name;
             $this->mobile = (string) ($this->user->mobile ?? '');
             $this->email = $this->user->email;

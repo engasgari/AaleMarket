@@ -12,6 +12,7 @@ use App\Modules\Admin\Livewire\Categories\CategoryForm;
 use App\Modules\Admin\Livewire\Categories\CategoryIndex as AdminCategoryIndex;
 use App\Modules\Admin\Livewire\Coupons\CouponForm;
 use App\Modules\Admin\Livewire\Coupons\CouponIndex;
+use App\Modules\Admin\Livewire\Customers\CustomerForm;
 use App\Modules\Admin\Livewire\Customers\CustomerIndex;
 use App\Modules\Admin\Livewire\Dashboard;
 use App\Modules\Admin\Livewire\Inventory\DocumentForm;
@@ -166,6 +167,8 @@ Route::middleware(['auth', 'admin'])
         Route::get('/orders/{order}', OrderShow::class)->name('orders.show');
 
         Route::get('/customers', CustomerIndex::class)->name('customers.index');
+        Route::get('/customers/create', CustomerForm::class)->name('customers.create');
+        Route::get('/customers/{customer}/edit', CustomerForm::class)->name('customers.edit');
 
         Route::get('/users', UserIndex::class)->name('users.index');
         Route::get('/users/create', UserForm::class)->name('users.create');

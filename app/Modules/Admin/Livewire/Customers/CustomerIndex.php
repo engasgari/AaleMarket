@@ -31,9 +31,10 @@ class CustomerIndex extends Component
 
     public function render(): View
     {
+        // Customers = store accounts without any panel role (no overlap with staff users).
         $customers = User::query()
+            ->customers()
             ->withCount('orders')
-            ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['super_admin', 'admin']))
             ->when($this->search !== '', function ($q) {
                 $term = $this->search;
                 $q->where(function ($q) use ($term) {

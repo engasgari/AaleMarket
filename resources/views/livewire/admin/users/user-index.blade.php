@@ -2,7 +2,7 @@
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-xl font-semibold text-ink">کاربران پنل</h1>
-            <p class="mt-1 text-sm text-ink-muted">تعریف کاربر و تخصیص نقش دسترسی</p>
+            <p class="mt-1 text-sm text-ink-muted">کاربران پنل با نقش دسترسی — جدا از مشتریان فروشگاه</p>
         </div>
         @can('users.create')
             <a href="{{ route('admin.users.create') }}" class="btn-primary">کاربر جدید</a>

@@ -114,6 +114,28 @@ class User extends Authenticatable
         return $this->hasRole('super_admin') || $this->hasRole('admin');
     }
 
+    /**
+     * Staff panel users have at least one role; store customers have none.
+     */
+    public function isStaff(): bool
+    {
+        if ($this->relationLoaded('roles')) {
+            return $this->roles->isNotEmpty();
+        }
+
+        return $this->roles()->exists();
+    }
+
+    public function scopeCustomers($query)
+    {
+        return $query->whereDoesntHave('roles');
+    }
+
+    public function scopeStaff($query)
+    {
+        return $query->whereHas('roles');
+    }
+
     protected function resolvePermissions(): Collection
     {
         $this->loadMissing('roles.permissions');

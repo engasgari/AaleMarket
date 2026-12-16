@@ -31,9 +31,10 @@ class UserIndex extends Component
 
     public function render(): View
     {
+        // Staff only — accounts with panel roles (no overlap with store customers).
         $users = User::query()
+            ->staff()
             ->with('roles')
-            ->whereHas('roles')
             ->when($this->search !== '', function ($q) {
                 $term = $this->search;
                 $q->where(function ($q) use ($term) {

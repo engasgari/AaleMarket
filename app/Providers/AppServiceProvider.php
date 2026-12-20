@@ -8,6 +8,7 @@ use App\Modules\Cart\Livewire\MobileBottomNav;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -58,6 +59,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
 
         Livewire::component('cart-badge', CartBadge::class);
         Livewire::component('mobile-bottom-nav', MobileBottomNav::class);

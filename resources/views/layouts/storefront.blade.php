@@ -12,24 +12,36 @@
         <link rel="canonical" href="@yield('canonical')">
     @endif
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    {{-- Self-hosted icons (avoid blocked/slow CDNs). Vazirmatn ships via Vite CSS. --}}
+    <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
 
     @stack('meta')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="min-h-screen flex flex-col bg-surface text-ink">
+@php
+    // routeIs() is variadic — passing an array never matches. Prefer getName().
+    $routeName = request()->route()?->getName();
+    $isCheckoutFlow = in_array($routeName, ['cart.index', 'checkout', 'payments.zarinpal.callback'], true)
+        || ($routeName !== null && str_starts_with($routeName, 'payments.'))
+        || request()->is('cart', 'checkout', 'payments/*');
+@endphp
+<body @class([
+    'storefront-shell min-h-screen flex flex-col bg-surface text-ink',
+    'storefront-shell--checkout' => $isCheckoutFlow,
+])>
     @include('layouts.partials.header')
 
-    <main class="flex-1">
+    <main class="storefront-main flex-1">
         {{ $slot ?? '' }}
         @yield('content')
     </main>
 
     @include('layouts.partials.footer')
+    {{-- Avoid mounting this Livewire component on checkout/payment pages (historically caused RootTagMissing 500). --}}
+    @unless(in_array($routeName, ['checkout', 'payments.zarinpal.callback'], true))
+        <livewire:mobile-bottom-nav wire:key="mobile-bottom-nav-{{ auth()->id() ?? 'guest' }}" />
+    @endunless
     @include('layouts.partials.toast-stack')
 
     @livewireScripts

@@ -26,6 +26,10 @@ class ProductIndex extends Component
     #[Url(as: 'sort', history: true, except: 'newest')]
     public string $sort = 'newest';
 
+    /** @var array<int|string, int|string|null> */
+    #[Url(as: 'attrs', history: true, except: [])]
+    public array $attrFilters = [];
+
     public function mount(): void
     {
         if ($this->search === '' && request()->filled('q')) {
@@ -38,6 +42,7 @@ class ProductIndex extends Component
         return view('livewire.catalog.product-index', [
             'products' => $this->paginatedProducts($catalog),
             'brands' => $catalog->activeBrandsForFilter(),
+            'filterableAttributes' => $catalog->filterableAttributesForFilter($this->categoryId),
             'cartQuantities' => $this->cartQuantities($cart),
         ])->layout('layouts.storefront', [
             'title' => 'محصولات | آله مارکت',

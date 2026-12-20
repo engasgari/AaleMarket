@@ -101,13 +101,156 @@
         </div>
 
         <div class="card-surface rounded-md p-4">
-            <h2 class="mb-4 text-sm font-semibold text-ink">تصویر اصلی</h2>
-            @if ($mainImageUrl)
-                <img src="{{ $mainImageUrl }}" alt="" class="mb-3 h-32 w-32 rounded-md border border-line object-cover">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-semibold text-ink">تصاویر محصول</h2>
+                    <p class="mt-1 text-xs text-ink-muted">می‌توانید چند عکس را با هم انتخاب کنید. اولین تصویر یا مورد «اصلی» در فهرست فروشگاه نمایش داده می‌شود. حداکثر ۸ مگابایت برای هر فایل.</p>
+                </div>
+            </div>
+
+            @if ($existingImages !== [])
+                <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    @foreach ($existingImages as $image)
+                        <div wire:key="product-image-{{ $image['id'] }}" class="overflow-hidden rounded-md border border-line bg-surface-secondary/40">
+                            <div class="relative">
+                                <img src="{{ $image['url'] }}" alt="" class="h-32 w-full object-cover">
+                                @if ($image['is_main'])
+                                    <span class="absolute right-2 top-2 rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-white">اصلی</span>
+                                @endif
+                            </div>
+                            <div class="flex items-center justify-between gap-1 p-2">
+                                @unless ($image['is_main'])
+                                    <button type="button" wire:click="setMainImage({{ $image['id'] }})" class="btn-ghost px-2 py-1 text-xs">انتخاب اصلی</button>
+                                @else
+                                    <span class="px-2 text-xs text-ink-muted">تصویر اصلی</span>
+                                @endunless
+                                <button type="button" wire:click="deleteImage({{ $image['id'] }})" wire:confirm="این تصویر حذف شود؟" class="btn-ghost px-2 py-1 text-xs text-danger">حذف</button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
             @endif
-            <input wire:model="main_image" type="file" accept="image/*" class="block w-full text-sm text-ink-muted">
-            <div wire:loading wire:target="main_image" class="mt-2 text-xs text-ink-muted">در حال بارگذاری…</div>
-            @error('main_image') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+
+            <label class="label" for="gallery_uploads">افزودن تصویر</label>
+            <input
+                wire:model="gallery_uploads"
+                id="gallery_uploads"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                class="block w-full text-sm text-ink-muted"
+            >
+            <div wire:loading wire:target="gallery_uploads" class="mt-2 text-xs text-ink-muted">در حال بارگذاری تصاویر…</div>
+            @error('gallery_uploads') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+            @error('gallery_uploads.*') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+
+            @if ($gallery_uploads !== [])
+                <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    @foreach ($gallery_uploads as $index => $upload)
+                        @if ($upload)
+                            <div wire:key="pending-upload-{{ $index }}" class="overflow-hidden rounded-md border border-dashed border-line">
+                                <img src="{{ $upload->temporaryUrl() }}" alt="" class="h-32 w-full object-cover">
+                                <div class="flex items-center justify-between p-2">
+                                    <span class="text-xs text-ink-muted">آماده ذخیره</span>
+                                    <button type="button" wire:click="removePendingUpload({{ $index }})" class="btn-ghost px-2 py-1 text-xs text-danger">حذف</button>
+                                </div>
+                            </div>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
+        </div>
+
+        <div class="card-surface rounded-md p-4">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-semibold text-ink">مشخصات فنی</h2>
+                    <p class="mt-1 text-xs text-ink-muted">ویژگی‌ها را به ترتیب اضافه کنید؛ همین ترتیب در صفحه محصول نمایش داده می‌شود.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('admin.attributes.index') }}" class="btn-ghost text-xs py-1.5 px-2" target="_blank">مدیریت تعریف ویژگی‌ها</a>
+                    <button type="button" wire:click="addSpecRow" class="btn-secondary text-xs">افزودن مشخصه</button>
+                </div>
+            </div>
+
+            @if (count($specs) === 0)
+                <p class="rounded-md border border-dashed border-line px-3 py-6 text-center text-sm text-ink-muted">
+                    هنوز مشخصات فنی برای این محصول ثبت نشده است.
+                </p>
+            @else
+                <div class="space-y-2">
+                    <div
+                        class="gap-2 px-1 text-xs font-medium text-ink-muted"
+                        style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 7.5rem;align-items:center;"
+                    >
+                        <span>ویژگی</span>
+                        <span>مقدار</span>
+                        <span></span>
+                    </div>
+                    @foreach ($specs as $index => $spec)
+                        @php
+                            $selectedAttribute = filled($spec['attribute_id'] ?? null)
+                                ? ($attributeMap[(int) $spec['attribute_id']] ?? null)
+                                : null;
+                            $isText = $selectedAttribute?->type === 'text';
+                        @endphp
+                        <div
+                            wire:key="product-spec-{{ $index }}"
+                            class="gap-2 rounded-md border border-line bg-surface-secondary/40 px-2 py-2"
+                            style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 7.5rem;align-items:center;"
+                        >
+                            <div style="min-width:0;">
+                                <select wire:model.live="specs.{{ $index }}.attribute_id" class="input" aria-label="ویژگی">
+                                    <option value="">— انتخاب ویژگی —</option>
+                                    @foreach ($specAttributes as $attribute)
+                                        <option value="{{ $attribute->id }}">{{ $attribute->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div style="min-width:0;">
+                                @if ($isText)
+                                    <input
+                                        wire:model="specs.{{ $index }}.value_text"
+                                        type="text"
+                                        class="input"
+                                        placeholder="مقدار را بنویسید"
+                                        aria-label="مقدار"
+                                    >
+                                @else
+                                    <select
+                                        wire:model="specs.{{ $index }}.attribute_value_id"
+                                        class="input"
+                                        aria-label="مقدار"
+                                        @disabled(! $selectedAttribute)
+                                    >
+                                        <option value="">— انتخاب مقدار —</option>
+                                        @if ($selectedAttribute)
+                                            @foreach ($selectedAttribute->values as $value)
+                                                <option value="{{ $value->id }}">{{ $value->value }}</option>
+                                            @endforeach
+                                        @endif
+                                    </select>
+                                @endif
+                            </div>
+
+                            <div class="flex items-center justify-end gap-1">
+                                <button type="button" wire:click="moveSpecUp({{ $index }})" class="btn-ghost text-xs py-1 px-2" @disabled($index === 0)>بالا</button>
+                                <button type="button" wire:click="moveSpecDown({{ $index }})" class="btn-ghost text-xs py-1 px-2" @disabled($index === count($specs) - 1)>پایین</button>
+                                <button type="button" wire:click="removeSpecRow({{ $index }})" class="btn-ghost text-xs py-1 px-2 text-danger">حذف</button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
+            @if ($specAttributes->isEmpty())
+                <p class="mt-3 text-xs text-ink-muted">
+                    ابتدا از بخش
+                    <a href="{{ route('admin.attributes.create') }}" class="text-primary hover:underline">مشخصات فنی</a>
+                    ویژگی‌هایی مثل «نوع اتصال» را تعریف کنید.
+                </p>
+            @endif
         </div>
 
         <div class="card-surface rounded-md p-4">

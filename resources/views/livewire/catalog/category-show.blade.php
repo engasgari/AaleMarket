@@ -18,7 +18,11 @@
 
     <div class="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside>
-            @include('livewire.catalog.partials.product-filters', ['brands' => $brands, 'showCategory' => true])
+            @include('livewire.catalog.partials.product-filters', [
+                'brands' => $brands,
+                'filterableAttributes' => $filterableAttributes,
+                'showCategory' => true,
+            ])
         </aside>
         <div>
             @include('livewire.catalog.partials.product-grid', [

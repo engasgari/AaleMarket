@@ -1,13 +1,6 @@
 <div>
     <section class="border-b border-line bg-surface-secondary py-5 sm:py-6">
         <div class="container-store">
-            <div class="mb-4 flex items-end justify-between gap-3">
-                <div>
-                    <p class="text-lg font-semibold tracking-tight text-primary sm:text-xl">آله مارکت</p>
-                    <p class="mt-0.5 text-sm text-ink-muted">پیشنهادهای محصول و دسته‌بندی</p>
-                </div>
-            </div>
-
             <div
                 class="home-banner relative overflow-hidden text-white shadow-sm"
                 x-data="{
@@ -52,7 +45,7 @@
                             <div class="home-banner__pattern {{ $patternClass }}" style="--banner-accent: {{ $theme['accent'] }}"></div>
 
                             <div class="relative z-10 grid h-full sm:grid-cols-[1.2fr_0.8fr]">
-                                <div class="flex flex-col justify-center gap-3 py-5 pe-5 ps-12 sm:py-7 sm:pe-8 sm:ps-14">
+                                <div class="flex flex-col justify-center gap-3 px-5 py-5 sm:py-7 sm:pe-8 sm:ps-14">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span
                                             class="inline-flex items-center rounded-md px-2.5 py-1 text-[11px] font-semibold"
@@ -92,7 +85,7 @@
                                     @if(! empty($slide['image']))
                                         <div class="home-banner__product-glow" aria-hidden="true"></div>
                                         <img
-                                            src="{{ $slide['image'] }}?v=2"
+                                            src="{{ $slide['image'] }}?v=3"
                                             alt="{{ $slide['title'] }}"
                                             class="relative z-10 max-h-[90%] max-w-[88%] object-contain"
                                             @if($index === 0) fetchpriority="high" @else loading="lazy" @endif
@@ -163,7 +156,7 @@
                         @endphp
 
                         <a
-                            href="{{ route('categories.show', $category) }}"
+                            href="{{ filled($category->slug) ? url('/categories/'.$category->slug) : route('products.index') }}"
                             wire:key="featured-category-{{ $category->id }}"
                             class="group flex w-[4.5rem] flex-col items-center gap-2 text-center transition-colors"
                         >
@@ -200,15 +193,17 @@
                     هنوز محصول ویژه‌ای برای نمایش وجود ندارد.
                 </div>
             @else
-                <div class="mx-auto grid max-w-5xl grid-cols-1 justify-items-stretch gap-6 sm:grid-cols-3">
+                <x-product-carousel item-width="16rem">
                     @foreach($featuredProducts as $product)
-                        <x-featured-product-card
-                            :product="$product"
-                            :show-quick-add="true"
-                            :cart-qty="$cartQuantities[$product->id] ?? 0"
-                        />
+                        <div class="product-carousel__item" wire:key="home-featured-{{ $product->id }}-{{ $cartQuantities[$product->id] ?? 0 }}">
+                            <x-featured-product-card
+                                :product="$product"
+                                :show-quick-add="true"
+                                :cart-qty="$cartQuantities[$product->id] ?? 0"
+                            />
+                        </div>
                     @endforeach
-                </div>
+                </x-product-carousel>
             @endif
         </div>
     </section>
@@ -225,15 +220,17 @@
                 هنوز محصولی ثبت نشده است.
             </div>
         @else
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <x-product-carousel>
                 @foreach($newProducts as $product)
-                    <x-product-card
-                        :product="$product"
-                        :show-quick-add="true"
-                        :cart-qty="$cartQuantities[$product->id] ?? 0"
-                    />
+                    <div class="product-carousel__item" wire:key="home-new-{{ $product->id }}-{{ $cartQuantities[$product->id] ?? 0 }}">
+                        <x-product-card
+                            :product="$product"
+                            :show-quick-add="true"
+                            :cart-qty="$cartQuantities[$product->id] ?? 0"
+                        />
+                    </div>
                 @endforeach
-            </div>
+            </x-product-carousel>
         @endif
     </section>
 
@@ -248,11 +245,13 @@
                     داده فروش هنوز در دسترس نیست.
                 </div>
             @else
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <x-product-carousel>
                     @foreach($bestSellers as $product)
-                        <x-product-card :product="$product" />
+                        <div class="product-carousel__item">
+                            <x-product-card :product="$product" />
+                        </div>
                     @endforeach
-                </div>
+                </x-product-carousel>
             @endif
         </div>
     </section>

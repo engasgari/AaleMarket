@@ -92,7 +92,8 @@ class Register extends Component
 
         $authSession->loginUser($user, 'otp');
 
-        $this->redirect(route('account.index'), navigate: true);
+        // Full reload so the layout cart badge remounts with the user-bound cart.
+        $this->redirect(route('account.index'), navigate: false);
     }
 
     public function render()

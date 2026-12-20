@@ -21,3 +21,7 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+/_*.py
+/_*.php
+/__pycache__/
+/_tmp_product_imgs/

@@ -6,17 +6,19 @@ use App\Modules\Cart\Services\CartService;
 use App\Modules\Customers\Models\CustomerAddress;
 use App\Modules\Customers\Services\CustomerAddressService;
 use App\Modules\Discounts\Services\CouponService;
+use App\Modules\Notifications\Services\SmsService;
+use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
-use App\Modules\Payments\Models\PaymentMethod;
 use App\Modules\Payments\Services\PaymentMethodService;
-use App\Modules\Payments\Services\PaymentService;
 use App\Modules\Shipping\Services\ShippingService;
 use App\Support\Livewire\DispatchesToasts;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Throwable;
 
@@ -25,6 +27,9 @@ use Throwable;
 class CheckoutPage extends Component
 {
     use DispatchesToasts;
+
+    #[Url(as: 'resume', history: true, except: null)]
+    public ?int $resume = null;
 
     public int $step = 1;
 
@@ -64,21 +69,49 @@ class CheckoutPage extends Component
 
     public string $clientToken;
 
-    public function mount(CartService $cartService, PaymentMethodService $paymentMethods): void
-    {
-        $cart = $cartService->getOrCreateForUser(Auth::user());
+    public function mount(
+        CartService $cartService,
+        PaymentMethodService $paymentMethods,
+        OrderService $orders,
+    ): void {
+        $user = Auth::user();
+        $cart = $cartService->getOrCreateForUser($user);
 
         if ($cartService->isEmpty($cart)) {
-            session()->flash('error', 'سبد خرید شما خالی است.');
-            $this->redirect(route('cart.index'), navigate: true);
+            // Allow resuming a draft that still has lines even if cart was cleared unexpectedly.
+            $orphanDraft = $this->resume
+                ? Order::query()->where('user_id', $user->id)->whereKey($this->resume)->first()
+                : $orders->findUserDraft($user);
 
-            return;
+            if (! $orphanDraft || ! $orphanDraft->isResumableCheckout() || $orphanDraft->items()->count() === 0) {
+                session()->flash('error', 'سبد خرید شما خالی است.');
+                $this->redirect(route('cart.index'), navigate: true);
+
+                return;
+            }
+
+            try {
+                $orders->restoreCartFromDraft($orphanDraft, $user);
+                $cart = $cartService->getOrCreateForUser($user);
+            } catch (Throwable) {
+                session()->flash('error', 'امکان ادامه این پیش‌نویس وجود ندارد.');
+                $this->redirect(route('account.orders.index'), navigate: true);
+
+                return;
+            }
+
+            if ($cartService->isEmpty($cart)) {
+                session()->flash('error', 'اقلام این پیش‌نویس دیگر موجود نیستند.');
+                $this->redirect(route('account.orders.index'), navigate: true);
+
+                return;
+            }
         }
 
         $this->clientToken = (string) Str::uuid();
 
         $defaultAddress = CustomerAddress::query()
-            ->where('user_id', Auth::id())
+            ->where('user_id', $user->id)
             ->orderByDesc('is_default')
             ->first();
 
@@ -90,11 +123,97 @@ class CheckoutPage extends Component
         if ($firstPayment) {
             $this->paymentMethodId = $firstPayment->id;
         }
+
+        // Persist/refresh the open draft so it appears under «سفارش‌های من».
+        $draft = $orders->syncDraftFromCart($user, [
+            'customer_address_id' => $this->customerAddressId,
+            'shipping_method_id' => $this->shippingMethodId,
+            'payment_method_id' => $this->paymentMethodId,
+            'coupon_code' => $this->couponCode !== '' ? $this->couponCode : null,
+            'notes' => $this->notes !== '' ? $this->notes : null,
+        ]);
+
+        if ($this->resume) {
+            $resumeOrder = Order::query()
+                ->where('user_id', $user->id)
+                ->whereKey($this->resume)
+                ->first();
+
+            if ($resumeOrder && $resumeOrder->isResumableCheckout()) {
+                $priceCheck = $orders->refreshDraftPrices($resumeOrder);
+                $draft = $priceCheck['order'];
+
+                if ($priceCheck['changed']) {
+                    $this->toastSuccess(
+                        'قیمت‌ها به‌روز شد. مبلغ قبلی: '
+                        .number_format($priceCheck['old_total'])
+                        .' — مبلغ جدید: '
+                        .number_format($priceCheck['new_total'])
+                        .' '
+                        .config('aale.currency_label', 'ریال')
+                    );
+                }
+            }
+        } elseif ($draft) {
+            $priceCheck = $orders->refreshDraftPrices($draft);
+            $draft = $priceCheck['order'];
+        }
+
+        if ($draft) {
+            // Prefill known draft fields, but always start from step 1 so the user walks the wizard.
+            $this->hydrateFromDraft($draft);
+            $this->step = 1;
+        }
+    }
+
+    private function hydrateFromDraft(Order $draft): void
+    {
+        $draft->loadMissing(['address']);
+
+        if ($draft->shipping_method_id) {
+            $this->shippingMethodId = (int) $draft->shipping_method_id;
+        }
+
+        if ($draft->payment_method_id) {
+            $this->paymentMethodId = (int) $draft->payment_method_id;
+        }
+
+        if ($draft->coupon_code) {
+            $this->couponCode = (string) $draft->coupon_code;
+            $this->appliedDiscount = (int) $draft->discount_amount;
+        }
+
+        if ($draft->notes) {
+            $this->notes = (string) $draft->notes;
+        }
+
+        if ($draft->address) {
+            $this->useNewAddress = false;
+            $matched = CustomerAddress::query()
+                ->where('user_id', Auth::id())
+                ->where('recipient_mobile', $draft->address->recipient_mobile)
+                ->where('postal_code', $draft->address->postal_code)
+                ->where('address', $draft->address->address)
+                ->first();
+
+            if ($matched) {
+                $this->customerAddressId = $matched->id;
+            } else {
+                $this->useNewAddress = true;
+                $this->saveNewAddress = false;
+                $this->recipientName = (string) $draft->address->recipient_name;
+                $this->recipientMobile = (string) $draft->address->recipient_mobile;
+                $this->province = (string) $draft->address->province;
+                $this->city = (string) $draft->address->city;
+                $this->postalCode = (string) $draft->address->postal_code;
+                $this->address = (string) $draft->address->address;
+            }
+        }
     }
 
     public function goToStep(int $step): void
     {
-        if ($step < 1 || $step > 5) {
+        if ($step < 1 || $step > 4) {
             return;
         }
 
@@ -119,7 +238,7 @@ class CheckoutPage extends Component
             throw $e;
         }
 
-        $this->step = min(5, $this->step + 1);
+        $this->step = min(4, $this->step + 1);
     }
 
     public function previousStep(): void
@@ -169,16 +288,13 @@ class CheckoutPage extends Component
 
     public function placeOrder(
         OrderService $orders,
-        PaymentService $payments,
         CustomerAddressService $addressBook,
-        PaymentMethodService $paymentMethods,
+        SmsService $sms,
     ) {
-        $this->step = 5;
+        $this->step = 4;
 
         try {
             $this->validateCurrentStep();
-            $selectedPayment = $paymentMethods->findActive((int) $this->paymentMethodId);
-            $this->validatePaymentDetails($selectedPayment);
 
             $coupon = $this->couponCode !== '' ? trim($this->couponCode) : null;
             $customerAddressId = $this->useNewAddress ? null : $this->customerAddressId;
@@ -208,24 +324,25 @@ class CheckoutPage extends Component
                 'postal_code' => $this->postalCode,
                 'address' => $this->address,
                 'shipping_method_id' => (int) $this->shippingMethodId,
-                'payment_method_id' => (int) $this->paymentMethodId,
-                'payment_reference' => $this->paymentReference,
-                'payment_note' => $this->paymentNote ?: null,
-                'cash_acknowledged' => $this->cashAcknowledged,
+                'defer_payment' => true,
                 'coupon_code' => $coupon,
                 'notes' => $this->notes ?: null,
                 'client_token' => $this->clientToken,
             ]);
 
-            if ($selectedPayment->isOnline()) {
-                $payment = $payments->createPaymentForOrder($order, Auth::user());
-                $redirectUrl = $payments->redirectToGateway($payment);
-
-                return redirect()->away($redirectUrl);
+            try {
+                $sms->sendOrderAwaitingPayment($order);
+            } catch (Throwable $smsError) {
+                // Order must succeed even if SMS fails.
+                Log::warning('Order awaiting-payment SMS failed', [
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'error' => $smsError->getMessage(),
+                ]);
             }
 
-            $this->toastSuccess('سفارش ثبت شد و در انتظار تأیید پرداخت است.');
-            session()->flash('status', 'سفارش ثبت شد و در انتظار تأیید پرداخت است.');
+            $this->toastSuccess('سفارش ثبت شد. برای پرداخت اقدام کنید.');
+            session()->flash('status', 'سفارش ثبت شد. برای پرداخت اقدام کنید.');
 
             return $this->redirect(route('account.orders.show', $order), navigate: true);
         } catch (ValidationException $e) {
@@ -238,7 +355,7 @@ class CheckoutPage extends Component
         }
     }
 
-    public function render(CartService $cartService, ShippingService $shipping, PaymentMethodService $paymentMethods)
+    public function render(CartService $cartService, ShippingService $shipping)
     {
         $cart = $cartService->getOrCreateForUser(Auth::user());
         $cart->load(['items.product', 'items.productVariant']);
@@ -269,9 +386,6 @@ class CheckoutPage extends Component
             ->orderByDesc('is_default')
             ->get();
 
-        $paymentMethodList = $paymentMethods->listActiveMethods();
-        $selectedPayment = $paymentMethodList->firstWhere('id', (int) $this->paymentMethodId);
-
         return view('livewire.checkout.checkout-page', [
             'cartItems' => $cart->items,
             'subtotal' => $subtotal,
@@ -280,8 +394,6 @@ class CheckoutPage extends Component
             'total' => $total,
             'shippingMethods' => $shipping->listActiveMethods(),
             'selectedMethod' => $selectedMethod,
-            'paymentMethods' => $paymentMethodList,
-            'selectedPayment' => $selectedPayment,
             'addresses' => $addresses,
             'currencyLabel' => config('aale.currency_label', 'ریال'),
         ]);
@@ -289,43 +401,15 @@ class CheckoutPage extends Component
 
     private function validateCurrentStep(): void
     {
-        if (in_array($this->step, [1, 4, 5], true)) {
+        if (in_array($this->step, [1, 4], true)) {
             $this->validateAddressStep();
         }
 
-        if (in_array($this->step, [2, 4, 5], true)) {
+        if (in_array($this->step, [2, 4], true)) {
             $this->validate([
                 'shippingMethodId' => ['required', 'integer'],
             ], [
                 'shippingMethodId.required' => 'روش ارسال را انتخاب کنید.',
-            ]);
-        }
-
-        if ($this->step === 5) {
-            $this->validate([
-                'paymentMethodId' => ['required', 'integer'],
-            ], [
-                'paymentMethodId.required' => 'روش پرداخت را انتخاب کنید.',
-            ]);
-        }
-    }
-
-    private function validatePaymentDetails(PaymentMethod $method): void
-    {
-        if ($method->isCardTransfer()) {
-            $this->validate([
-                'paymentReference' => ['required', 'string', 'min:4', 'max:120'],
-            ], [
-                'paymentReference.required' => 'کد پیگیری یا ۴ رقم آخر کارت مبدأ را وارد کنید.',
-                'paymentReference.min' => 'کد پیگیری باید حداقل ۴ کاراکتر باشد.',
-            ]);
-        }
-
-        if ($method->isCash()) {
-            $this->validate([
-                'cashAcknowledged' => ['accepted'],
-            ], [
-                'cashAcknowledged.accepted' => 'برای پرداخت نقدی باید شرایط را تأیید کنید.',
             ]);
         }
     }

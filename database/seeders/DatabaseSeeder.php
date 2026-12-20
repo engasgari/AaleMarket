@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             ShippingMethodSeeder::class,
             PaymentMethodSeeder::class,
             DemoCatalogSeeder::class,
+            ProductExperienceSeeder::class,
         ]);
     }
 }

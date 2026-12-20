@@ -33,9 +33,19 @@
         </div>
 
         @can('products.update')
-            <div class="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+            <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
                 <button type="button" wire:click="bulkPublish" class="btn-secondary text-sm" @disabled(count($selected) === 0)>انتشار گروهی</button>
+                <button
+                    type="button"
+                    wire:click="bulkDelete"
+                    wire:confirm="ابتدا از انتشار خارج و سپس پاک می‌شوند. ادامه می‌دهید؟"
+                    class="btn-ghost text-sm text-danger"
+                    @disabled(count($selected) === 0)
+                >پاک کردن</button>
                 <button type="button" wire:click="bulkDraft" class="btn-ghost text-sm" @disabled(count($selected) === 0)>پیش‌نویس گروهی</button>
+                @if(count($selected) > 0)
+                    <span class="text-xs text-ink-muted">{{ count($selected) }} مورد انتخاب شده</span>
+                @endif
             </div>
         @endcan
     </div>
@@ -46,7 +56,15 @@
                 <thead class="border-b border-line bg-surface-secondary text-ink-muted">
                     <tr>
                         @can('products.update')
-                            <th class="w-10 px-3 py-2 text-right font-medium"></th>
+                            <th class="w-10 px-3 py-2 text-right font-medium">
+                                <input
+                                    type="checkbox"
+                                    class="rounded border-line"
+                                    title="انتخاب همه این صفحه"
+                                    @checked(collect($products->items())->pluck('id')->every(fn ($id) => in_array($id, $selected, true)) && $products->count() > 0)
+                                    wire:click="toggleSelectPage(@js($products->pluck('id')->map(fn ($id) => (int) $id)->values()->all()))"
+                                >
+                            </th>
                         @endcan
                         <th class="px-3 py-2 text-right font-medium">نام</th>
                         <th class="px-3 py-2 text-right font-medium">SKU</th>
@@ -61,7 +79,7 @@
                         <tr wire:key="product-{{ $product->id }}" class="hover:bg-surface-secondary/60">
                             @can('products.update')
                                 <td class="px-3 py-2">
-                                    <input type="checkbox" wire:model="selected" value="{{ $product->id }}" class="rounded border-line">
+                                    <input type="checkbox" wire:model.live="selected" value="{{ $product->id }}" class="rounded border-line">
                                 </td>
                             @endcan
                             <td class="px-3 py-2 font-medium text-ink">{{ $product->name }}</td>

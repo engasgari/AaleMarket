@@ -1,7 +1,7 @@
-<div class="container-store py-10">
-    <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+<div class="container-store py-6 md:py-10">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
         <div>
-            <h1 class="text-2xl font-semibold text-ink">سبد خرید</h1>
+            <h1 class="text-xl font-semibold text-ink md:text-2xl">سبد خرید</h1>
             <p class="mt-1 text-sm text-ink-muted">بررسی کالاها قبل از تسویه حساب</p>
         </div>
         <a href="{{ route('products.index') }}" class="btn-ghost">ادامه خرید</a>
@@ -64,6 +64,14 @@
             <div>
                 <p class="text-sm text-ink-muted">جمع جزء</p>
                 <p class="mt-1 text-xl font-semibold text-ink">{{ \App\Support\Helpers\Money::format($subtotal) }}</p>
+                <button
+                    type="button"
+                    class="btn-ghost mt-3 text-danger"
+                    wire:click="clearCart"
+                    wire:confirm="همه کالاها از سبد حذف شوند؟"
+                >
+                    خالی کردن سبد
+                </button>
             </div>
             <a href="{{ route('checkout') }}" class="btn-primary">ادامه فرآیند خرید</a>
         </div>

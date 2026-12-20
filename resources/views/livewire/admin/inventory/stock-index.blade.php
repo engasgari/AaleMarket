@@ -1,7 +1,10 @@
 <div>
-    <div class="mb-6">
-        <h1 class="text-xl font-semibold text-ink">موجودی</h1>
-        <p class="mt-1 text-sm text-ink-muted">مشاهده و تعدیل موجودی انبار</p>
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-semibold text-ink">موجودی</h1>
+            <p class="mt-1 text-sm text-ink-muted">مشاهده و تعدیل موجودی انبار — برای ورود خرید از اسناد انبار استفاده کنید</p>
+        </div>
+        <a href="{{ route('admin.inventory.documents.create') }}" class="btn-primary">سند انبار</a>
     </div>
 
     @if (session('status'))

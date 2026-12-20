@@ -21,16 +21,28 @@ class CartService
 
     public function resolveCart(): Cart
     {
-        if (Auth::check()) {
-            return $this->getOrCreateForUser(Auth::user());
+        $cacheKey = 'cart.resolved.'.(Auth::id() ?? ('guest:'.session()->getId()));
+
+        if (request()->attributes->has($cacheKey)) {
+            /** @var Cart $cached */
+            $cached = request()->attributes->get($cacheKey);
+
+            return $cached;
         }
 
-        $sessionId = session()->getId();
+        if (Auth::check()) {
+            $cart = $this->getOrCreateForUser(Auth::user());
+        } else {
+            $sessionId = session()->getId();
+            $cart = Cart::query()->firstOrCreate(
+                ['session_id' => $sessionId, 'user_id' => null],
+                []
+            );
+        }
 
-        return Cart::query()->firstOrCreate(
-            ['session_id' => $sessionId, 'user_id' => null],
-            []
-        );
+        request()->attributes->set($cacheKey, $cart);
+
+        return $cart;
     }
 
     public function getOrCreateForUser(User $user): Cart
@@ -215,6 +227,16 @@ class CartService
         $cart->forceFill(['coupon_code' => null])->save();
     }
 
+    /**
+     * Empty the current (or given) cart. Used for manual clear by the customer.
+     * Does not delete the cart row — user carts stay bound to the account.
+     */
+    public function empty(?Cart $cart = null): void
+    {
+        $cart ??= $this->resolveCart();
+        $this->clearItems($cart);
+    }
+
     /** @return array<int, string> */
     public function validateStock(?Cart $cart = null): array
     {
@@ -302,7 +324,7 @@ class CartService
 
     private function mergeCartItems(Cart $guestCart, Cart $userCart): void
     {
-        foreach ($guestCart->items as $guestItem) {
+        foreach ($guestCart->items()->get() as $guestItem) {
             try {
                 $this->addItem(
                     (int) $guestItem->product_id,
@@ -310,12 +332,17 @@ class CartService
                     $guestItem->product_variant_id ? (int) $guestItem->product_variant_id : null,
                     $userCart
                 );
+                $guestItem->delete();
             } catch (\Throwable) {
-                // Skip unavailable guest items during merge.
+                // Keep unavailable guest lines so a later login/session can retry,
+                // or the guest can still see them until stock returns.
             }
         }
 
-        $guestCart->items()->delete();
+        if ($guestCart->items()->exists()) {
+            return;
+        }
+
         $guestCart->delete();
     }
 

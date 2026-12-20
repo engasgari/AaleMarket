@@ -166,10 +166,12 @@ class OtpAuthenticationTest extends TestCase
         $this->assertFalse($service->isSuccessfulProviderResponse(0));
         $this->assertFalse($service->isSuccessfulProviderResponse(-1));
         $this->assertFalse($service->isSuccessfulProviderResponse('-5'));
+        $this->assertFalse($service->isSuccessfulProviderResponse('11')); // blacklist / not sent
         $this->assertFalse($service->isSuccessfulProviderResponse('error'));
         $this->assertFalse($service->isSuccessfulProviderResponse(''));
+        $this->assertFalse($service->isSuccessfulProviderResponse('987654321')); // too short for recId
         $this->assertTrue($service->isSuccessfulProviderResponse(1234567890));
-        $this->assertTrue($service->isSuccessfulProviderResponse('987654321'));
+        $this->assertTrue($service->isSuccessfulProviderResponse('5398501454436176416'));
     }
 
     public function test_api_key_config_and_token_order_contract(): void

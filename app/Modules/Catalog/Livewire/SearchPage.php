@@ -25,6 +25,10 @@ class SearchPage extends Component
 
     public ?int $categoryId = null;
 
+    /** @var array<int|string, int|string|null> */
+    #[Url(as: 'attrs', history: true, except: [])]
+    public array $attrFilters = [];
+
     public function mount(): void
     {
         if ($this->search === '') {
@@ -41,6 +45,7 @@ class SearchPage extends Component
         return view('livewire.catalog.search-page', [
             'products' => $this->paginatedProducts($catalog),
             'brands' => $catalog->activeBrandsForFilter(),
+            'filterableAttributes' => $catalog->filterableAttributesForFilter($this->categoryId),
             'cartQuantities' => $this->cartQuantities($cart),
         ])->layout('layouts.storefront', [
             'title' => $title,

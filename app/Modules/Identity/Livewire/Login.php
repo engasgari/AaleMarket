@@ -75,7 +75,8 @@ class Login extends Component
             $authSession->loginUser($user, 'password');
 
             $this->toastSuccess('ورود با موفقیت انجام شد.');
-            $this->redirectIntended(default: route('account.index'), navigate: true);
+            // Full reload so the layout cart badge remounts with the user-bound cart.
+            $this->redirectIntended(default: route('account.index'), navigate: false);
         } catch (ValidationException $e) {
             $this->toastValidation($e);
             throw $e;
@@ -138,7 +139,8 @@ class Login extends Component
             $authSession->loginUser($user, 'otp');
 
             $this->toastSuccess('ورود با موفقیت انجام شد.');
-            $this->redirectIntended(default: route('account.index'), navigate: true);
+            // Full reload so the layout cart badge remounts with the user-bound cart.
+            $this->redirectIntended(default: route('account.index'), navigate: false);
         } catch (ValidationException $e) {
             $this->toastValidation($e);
             throw $e;

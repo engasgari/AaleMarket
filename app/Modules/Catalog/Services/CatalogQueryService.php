@@ -2,12 +2,14 @@
 
 namespace App\Modules\Catalog\Services;
 
+use App\Modules\Catalog\Models\Attribute;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Categories\Models\Category;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class CatalogQueryService
 {
@@ -22,7 +24,7 @@ class CatalogQueryService
     }
 
     /**
-     * @param  array{search?: ?string, category_id?: ?int, brand_id?: ?int, sort?: string}  $filters
+     * @param  array{search?: ?string, category_id?: ?int, brand_id?: ?int, sort?: string, attributes?: array<int|string, int|string|null>}  $filters
      */
     public function applyFilters(Builder $query, array $filters): Builder
     {
@@ -46,13 +48,29 @@ class CatalogQueryService
             $query->where('brand_id', (int) $brandId);
         }
 
+        $attributeFilters = $filters['attributes'] ?? [];
+        if (is_array($attributeFilters)) {
+            foreach ($attributeFilters as $attributeId => $valueId) {
+                $attributeId = (int) $attributeId;
+                $valueId = (int) $valueId;
+                if ($attributeId <= 0 || $valueId <= 0) {
+                    continue;
+                }
+
+                $query->whereHas('productAttributes', function (Builder $q) use ($attributeId, $valueId): void {
+                    $q->where('attribute_id', $attributeId)
+                        ->where('attribute_value_id', $valueId);
+                });
+            }
+        }
+
         $this->applySort($query, (string) ($filters['sort'] ?? 'newest'));
 
         return $query;
     }
 
     /**
-     * @param  array{search?: ?string, category_id?: ?int, brand_id?: ?int, sort?: string}  $filters
+     * @param  array{search?: ?string, category_id?: ?int, brand_id?: ?int, sort?: string, attributes?: array<int|string, int|string|null>}  $filters
      */
     public function paginatePublished(array $filters = [], int $perPage = 12): LengthAwarePaginator
     {
@@ -302,6 +320,45 @@ class CatalogQueryService
         return $categories;
     }
 
+    /**
+     * Active parent categories (with children + sample products) for the storefront header menu.
+     */
+    public function navCategories(int $limit = 16, int $productLimit = 6): Collection
+    {
+        $cacheKey = "catalog.nav_categories.{$limit}.{$productLimit}";
+
+        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($limit, $productLimit) {
+            $categories = Category::query()
+                ->where('is_active', true)
+                ->whereNull('parent_id')
+                ->with(['children' => fn ($q) => $q
+                    ->where('is_active', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('name')])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->limit($limit)
+                ->get(['id', 'name', 'slug', 'image_path', 'parent_id', 'sort_order']);
+
+            $categories->each(function (Category $category) use ($productLimit): void {
+                $products = $category->products()
+                    ->where('status', 'published')
+                    ->where(function (Builder $query): void {
+                        $query->whereNull('published_at')
+                            ->orWhere('published_at', '<=', now());
+                    })
+                    ->orderByDesc('is_featured')
+                    ->orderByDesc('created_at')
+                    ->limit($productLimit)
+                    ->get(['products.id', 'products.name', 'products.slug', 'products.main_image_path', 'products.selling_price', 'products.discount_price']);
+
+                $category->setRelation('products', $products);
+            });
+
+            return $categories;
+        });
+    }
+
     public function activeBrandsForFilter(): Collection
     {
         return Brand::query()
@@ -312,7 +369,51 @@ class CatalogQueryService
             ->get(['id', 'name', 'slug']);
     }
 
-    public function searchSuggestions(string $term, int $limit = 6): Collection
+    /**
+     * Filterable select attributes that currently appear on published products.
+     */
+    public function filterableAttributesForFilter(?int $categoryId = null): Collection
+    {
+        return Attribute::query()
+            ->where('is_filterable', true)
+            ->where('type', 'select')
+            ->whereHas('productAttributes', function (Builder $q) use ($categoryId): void {
+                $q->whereHas('product', function (Builder $productQuery) use ($categoryId): void {
+                    $productQuery->where('status', 'published')
+                        ->where(function (Builder $published) {
+                            $published->whereNull('published_at')
+                                ->orWhere('published_at', '<=', now());
+                        });
+
+                    if ($categoryId) {
+                        $productQuery->whereHas('categories', fn (Builder $c) => $c->where('categories.id', $categoryId));
+                    }
+                });
+            })
+            ->with(['values' => function ($q) use ($categoryId): void {
+                $q->whereHas('productAttributes', function (Builder $paq) use ($categoryId): void {
+                    $paq->whereHas('product', function (Builder $productQuery) use ($categoryId): void {
+                        $productQuery->where('status', 'published')
+                            ->where(function (Builder $published) {
+                                $published->whereNull('published_at')
+                                    ->orWhere('published_at', '<=', now());
+                            });
+
+                        if ($categoryId) {
+                            $productQuery->whereHas('categories', fn (Builder $c) => $c->where('categories.id', $categoryId));
+                        }
+                    });
+                });
+            }])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * @param  list<int>  $excludeProductIds
+     */
+    public function searchSuggestions(string $term, int $limit = 6, array $excludeProductIds = [], bool $publishedOnly = true): Collection
     {
         $term = trim($term);
         if (mb_strlen($term) < 2) {
@@ -320,17 +421,27 @@ class CatalogQueryService
         }
 
         $like = '%'.addcslashes($term, '%_\\').'%';
+        $excludeProductIds = array_values(array_unique(array_filter(array_map('intval', $excludeProductIds))));
 
-        return $this->publishedQuery()
-            ->where(function (Builder $q) use ($like): void {
-                $q->where('name', 'like', $like)
-                    ->orWhere('sku', 'like', $like)
-                    ->orWhere('product_code', 'like', $like);
-            })
+        $query = $publishedOnly
+            ? $this->publishedQuery()
+            : Product::query();
+
+        $query->where(function (Builder $q) use ($like): void {
+            $q->where('name', 'like', $like)
+                ->orWhere('sku', 'like', $like)
+                ->orWhere('product_code', 'like', $like);
+        });
+
+        if ($excludeProductIds !== []) {
+            $query->whereNotIn('id', $excludeProductIds);
+        }
+
+        return $query
             ->orderByDesc('is_featured')
             ->orderBy('name')
             ->limit($limit)
-            ->get(['id', 'name', 'slug', 'sku', 'main_image_path', 'selling_price', 'discount_price']);
+            ->get(['id', 'name', 'slug', 'sku', 'main_image_path', 'selling_price', 'discount_price', 'purchase_price']);
     }
 
     public function productsInCategory(Category $category, array $filters = [], int $perPage = 12): LengthAwarePaginator

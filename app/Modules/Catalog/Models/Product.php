@@ -78,7 +78,7 @@ class Product extends Model
 
     public function productAttributes(): HasMany
     {
-        return $this->hasMany(ProductAttribute::class);
+        return $this->hasMany(ProductAttribute::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function variants(): HasMany
@@ -99,6 +99,38 @@ class Product extends Model
             'product_id',
             'related_product_id'
         )->withPivot('sort_order')->orderByPivot('sort_order');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class)->latest();
+    }
+
+    public function approvedReviews(): HasMany
+    {
+        return $this->reviews()->where('is_approved', true);
+    }
+
+    public function questions(): HasMany
+    {
+        return $this->hasMany(ProductQuestion::class)->latest();
+    }
+
+    public function approvedQuestions(): HasMany
+    {
+        return $this->questions()->where('is_approved', true);
+    }
+
+    public function averageRating(): float
+    {
+        $avg = $this->approvedReviews()->avg('rating');
+
+        return round((float) ($avg ?? 0), 1);
+    }
+
+    public function reviewsCount(): int
+    {
+        return (int) $this->approvedReviews()->count();
     }
 
     public function finalPrice(): int
@@ -133,7 +165,17 @@ class Product extends Model
             return $path;
         }
 
-        return '/storage/'.ltrim($path, '/');
+        $path = ltrim($path, '/');
+
+        // Prefer lighter JPG twins when PNGs were generated alongside them.
+        if (str_ends_with(strtolower($path), '.png')) {
+            $jpg = substr($path, 0, -4).'.jpg';
+            if (is_file(storage_path('app/public/'.$jpg))) {
+                $path = $jpg;
+            }
+        }
+
+        return '/storage/'.$path;
     }
 
     public function hasDiscount(): bool

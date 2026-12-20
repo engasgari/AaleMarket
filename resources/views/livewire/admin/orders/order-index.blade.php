@@ -28,7 +28,12 @@
             <tbody>
                 @forelse($orders as $order)
                     <tr class="border-b border-line">
-                        <td class="px-4 py-3" dir="ltr">{{ $order->order_number }}</td>
+                        <td class="px-4 py-3" dir="ltr">
+                            {{ $order->order_number }}
+                            @if($order->customer_hidden_at)
+                                <span class="ms-1 inline-flex rounded bg-ink-muted/10 px-1.5 py-0.5 text-[10px] text-ink-muted">مخفی از مشتری</span>
+                            @endif
+                        </td>
                         <td class="px-4 py-3">{{ $order->user?->name }} <span class="text-xs text-ink-muted" dir="ltr">{{ $order->user?->mobile }}</span></td>
                         <td class="px-4 py-3">{{ number_format($order->total_amount) }} ریال</td>
                         <td class="px-4 py-3">{{ \App\Modules\Admin\Livewire\Orders\OrderIndex::statusLabel($order->status) }}</td>

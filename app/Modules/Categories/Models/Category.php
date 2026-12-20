@@ -67,4 +67,21 @@ class Category extends Model
 
         return '/storage/'.ltrim($this->image_path, '/');
     }
+
+    /**
+     * Font Awesome icon class for menus (without the "fa-solid" prefix).
+     */
+    public function menuIcon(): string
+    {
+        $haystack = mb_strtolower($this->slug.' '.$this->name);
+
+        return match (true) {
+            str_contains($haystack, 'cctv') || str_contains($this->name, 'دوربین') => 'fa-video',
+            str_contains($haystack, 'shabake') || str_contains($this->name, 'شبکه') => 'fa-network-wired',
+            str_contains($haystack, 'houshmand') || str_contains($this->name, 'هوشمند') => 'fa-house-signal',
+            str_contains($haystack, 'ups') || str_contains($this->name, 'برق') => 'fa-bolt',
+            str_contains($haystack, 'cable') || str_contains($this->name, 'کابل') => 'fa-plug',
+            default => 'fa-folder',
+        };
+    }
 }

@@ -31,6 +31,8 @@ class Order extends Model
         'coupon_code',
         'shipping_method_id',
         'shipping_method_name',
+        'shipping_tracking_code',
+        'shipping_courier_phone',
         'payment_method_id',
         'payment_method_name',
         'payment_method_type',
@@ -40,6 +42,7 @@ class Order extends Model
         'notes',
         'paid_at',
         'cancelled_at',
+        'customer_hidden_at',
     ];
 
     protected function casts(): array
@@ -58,6 +61,7 @@ class Order extends Model
             'payment_reported_at' => 'datetime',
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'customer_hidden_at' => 'datetime',
         ];
     }
 
@@ -106,6 +110,11 @@ class Order extends Model
         return $this->hasMany(StockReservation::class);
     }
 
+    public function isDraft(): bool
+    {
+        return $this->status === OrderStatus::Draft;
+    }
+
     public function isAwaitingPayment(): bool
     {
         return $this->status === OrderStatus::PendingPayment
@@ -120,9 +129,64 @@ class Order extends Model
             && $this->paid_at === null;
     }
 
+    public function isResumableCheckout(): bool
+    {
+        return $this->isDraft()
+            && $this->payment_status !== PaymentStatus::Paid
+            && $this->paid_at === null
+            && $this->cancelled_at === null
+            && $this->customer_hidden_at === null;
+    }
+
+    public function isHiddenFromCustomer(): bool
+    {
+        return $this->customer_hidden_at !== null;
+    }
+
+    public function scopeVisibleToCustomer($query)
+    {
+        return $query->whereNull('customer_hidden_at');
+    }
+
     public function usesOnlinePayment(): bool
     {
         return $this->payment_method_type === 'online'
             || ($this->payment_method_type === null && $this->isAwaitingPayment());
+    }
+
+    public function usesPostalShipping(): bool
+    {
+        $code = strtolower((string) ($this->shippingMethod?->code ?: ''));
+        $name = (string) ($this->shipping_method_name ?: '');
+
+        return str_contains($code, 'post')
+            || str_contains($name, 'پست');
+    }
+
+    public function usesCourierShipping(): bool
+    {
+        $code = strtolower((string) ($this->shippingMethod?->code ?: ''));
+        $name = (string) ($this->shipping_method_name ?: '');
+
+        return str_contains($code, 'peyk')
+            || str_contains($code, 'courier')
+            || str_contains($code, 'motor')
+            || str_contains($name, 'پیک');
+    }
+
+    /**
+     * Short dispatch snippet for shipped SMS (kept under one SMS segment).
+     */
+    public function shippingDispatchSmsToken(): string
+    {
+        if ($this->usesPostalShipping() && filled($this->shipping_tracking_code)) {
+            return 'پیگیری:'.trim((string) $this->shipping_tracking_code);
+        }
+
+        if ($this->usesCourierShipping() && filled($this->shipping_courier_phone)) {
+            return 'پیک:'.trim((string) $this->shipping_courier_phone);
+        }
+
+        return 'آله';
     }
 }

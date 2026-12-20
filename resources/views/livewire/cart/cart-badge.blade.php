@@ -1,16 +1,19 @@
+@php
+    // Hard guarantee if Livewire prop is stale (e.g. wire:navigate edge cases).
+    $routeName = request()->route()?->getName();
+    $hideSideDock = $hideSideDock
+        || in_array($routeName, ['cart.index', 'checkout', 'payments.zarinpal.callback'], true)
+        || ($routeName !== null && str_starts_with($routeName, 'payments.'))
+        || request()->is('cart', 'checkout', 'payments/*');
+@endphp
 <div
     class="relative"
     @unless($hideSideDock)
         x-data="{
-            expanded: false,
+            expanded: {{ $count > 0 ? 'true' : 'false' }},
             toggle() { this.expanded = ! this.expanded },
             expand() { this.expanded = true },
             collapse() { this.expanded = false },
-            init() {
-                if (window.matchMedia('(min-width: 1024px)').matches && {{ $count > 0 ? 'true' : 'false' }}) {
-                    this.expanded = true;
-                }
-            },
         }"
         @open-mini-cart.window="expand()"
         @close-mini-cart.window="collapse()"

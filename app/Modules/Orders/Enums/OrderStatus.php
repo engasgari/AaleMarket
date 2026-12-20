@@ -4,6 +4,7 @@ namespace App\Modules\Orders\Enums;
 
 enum OrderStatus: string
 {
+    case Draft = 'draft';
     case PendingPayment = 'pending_payment';
     case PaymentReview = 'payment_review';
     case Paid = 'paid';
@@ -17,6 +18,7 @@ enum OrderStatus: string
     public function label(): string
     {
         return match ($this) {
+            self::Draft => 'پیش‌نویس — تأیید و پرداخت',
             self::PendingPayment => 'در انتظار پرداخت',
             self::PaymentReview => 'در انتظار تأیید پرداخت',
             self::Paid => 'پرداخت‌شده',

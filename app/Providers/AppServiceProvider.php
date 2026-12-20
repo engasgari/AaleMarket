@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Modules\Cart\Livewire\CartBadge;
+use App\Modules\Cart\Livewire\MobileBottomNav;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -34,6 +35,13 @@ class AppServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->app->booting(function () {
+            config([
+                'livewire.temporary_file_upload.disk' => 'local',
+                'livewire.temporary_file_upload.rules' => ['required', 'file', 'max:8192'],
+            ]);
+        });
+
         $this->app->bind(
             \App\Modules\Payments\Contracts\PaymentGatewayInterface::class,
             function () {
@@ -52,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         Schema::defaultStringLength(191);
 
         Livewire::component('cart-badge', CartBadge::class);
+        Livewire::component('mobile-bottom-nav', MobileBottomNav::class);
 
         Carbon::setLocale(config('app.locale', 'fa'));
 

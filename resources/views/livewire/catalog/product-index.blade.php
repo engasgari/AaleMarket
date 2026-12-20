@@ -5,13 +5,20 @@
     </div>
 
     @include('livewire.catalog.partials.flash')
-    @include('livewire.catalog.partials.product-filters')
 
-    <div class="mt-8">
-        @include('livewire.catalog.partials.product-grid', [
-            'products' => $products,
-            'quickAdd' => true,
-            'cartQuantities' => $cartQuantities,
-        ])
+    <div class="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <aside>
+            @include('livewire.catalog.partials.product-filters', [
+                'brands' => $brands,
+                'filterableAttributes' => $filterableAttributes,
+            ])
+        </aside>
+        <div>
+            @include('livewire.catalog.partials.product-grid', [
+                'products' => $products,
+                'quickAdd' => true,
+                'cartQuantities' => $cartQuantities,
+            ])
+        </div>
     </div>
 </div>

@@ -59,26 +59,15 @@ class ZarinpalGateway implements PaymentGatewayInterface
             ->post($this->requestUrl(), $payload);
 
         $body = $response->json() ?? [];
-
-        if (! $response->successful()) {
-            return new GatewayRequestResult(
-                success: false,
-                message: 'خطا در ارتباط با درگاه پرداخت.',
-                rawResponse: $body,
-            );
-        }
-
-        $data = $body['data'] ?? null;
+        $data = is_array($body['data'] ?? null) ? $body['data'] : null;
         $errors = $body['errors'] ?? null;
 
-        if (! is_array($data) || empty($data['authority']) || (int) ($data['code'] ?? 0) !== 100) {
-            $message = is_array($errors)
-                ? collect($errors)->pluck('message')->filter()->first()
-                : null;
-
+        if (! $response->successful() || ! is_array($data) || empty($data['authority']) || (int) ($data['code'] ?? 0) !== 100) {
             return new GatewayRequestResult(
                 success: false,
-                message: $message ?: 'درخواست پرداخت توسط زرین‌پال رد شد.',
+                message: $this->resolveErrorMessage($errors, $response->successful()
+                    ? 'درخواست پرداخت توسط زرین‌پال رد شد.'
+                    : 'خطا در ارتباط با درگاه پرداخت.'),
                 rawResponse: $body,
             );
         }
@@ -131,14 +120,9 @@ class ZarinpalGateway implements PaymentGatewayInterface
         $code = is_array($data) ? ($data['code'] ?? null) : null;
 
         if ($code !== 100 && $code !== '100') {
-            $errors = $body['errors'] ?? null;
-            $message = is_array($errors)
-                ? collect($errors)->pluck('message')->filter()->first()
-                : null;
-
             return new GatewayVerifyResult(
                 success: false,
-                message: $message ?: 'تأیید پرداخت ناموفق بود.',
+                message: $this->resolveErrorMessage($body['errors'] ?? null, 'تأیید پرداخت ناموفق بود.'),
                 rawResponse: $body,
             );
         }
@@ -167,5 +151,43 @@ class ZarinpalGateway implements PaymentGatewayInterface
         return $this->sandbox
             ? 'https://sandbox.zarinpal.com/pg/v4/payment/verify.json'
             : 'https://payment.zarinpal.com/pg/v4/payment/verify.json';
+    }
+
+    private function resolveErrorMessage(mixed $errors, string $fallback): string
+    {
+        $code = null;
+        $message = null;
+
+        if (is_array($errors)) {
+            if (isset($errors['code']) || isset($errors['message'])) {
+                $code = isset($errors['code']) ? (int) $errors['code'] : null;
+                $message = isset($errors['message']) ? trim((string) $errors['message']) : null;
+            } else {
+                $first = collect($errors)->first();
+                if (is_array($first)) {
+                    $code = isset($first['code']) ? (int) $first['code'] : null;
+                    $message = isset($first['message']) ? trim((string) $first['message']) : null;
+                }
+            }
+        }
+
+        $localized = match ($code) {
+            -9 => 'اطلاعات ارسالی به زرین‌پال ناقص یا نامعتبر است (مرچنت، مبلغ یا آدرس بازگشت).',
+            -10 => 'مرچنت‌کد یا آی‌پی پذیرنده نزد زرین‌پال معتبر نیست.',
+            -11 => 'درگاه زرین‌پال فعال نیست. وضعیت ترمینال را در پنل زرین‌پال بررسی کنید یا با پشتیبانی تماس بگیرید.',
+            -12 => 'تعداد درخواست‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.',
+            -15 => 'درگاه پرداخت نزد زرین‌پال معلق شده است.',
+            default => null,
+        };
+
+        if ($localized) {
+            return $localized;
+        }
+
+        if (is_string($message) && $message !== '') {
+            return $message;
+        }
+
+        return $fallback;
     }
 }

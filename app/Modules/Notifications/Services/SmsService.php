@@ -6,6 +6,7 @@ use App\Modules\Notifications\Contracts\SmsDriverInterface;
 use App\Modules\Notifications\Models\SmsLog;
 use App\Modules\Notifications\Services\Sms\LogSmsDriver;
 use App\Modules\Notifications\Services\Sms\MeliPayamakSmsDriver;
+use App\Modules\Orders\Models\Order;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -31,8 +32,26 @@ class SmsService
     public function send(string $mobile, string $message, array $meta = []): bool
     {
         $mobile = $this->normalizeMobile($mobile);
+        $meta = array_merge($meta, [
+            'message_preview' => mb_substr(trim($message), 0, 180),
+        ]);
 
         try {
+            if ($this->driver() instanceof MeliPayamakSmsDriver) {
+                $result = $this->meliPayamak->sendText($mobile, $message);
+                $this->logSms(
+                    $mobile,
+                    $result->simulated ? 'simulated' : ($result->success ? 'sent' : 'failed'),
+                    array_merge($meta, [
+                        'provider_message_id' => $result->providerMessageId,
+                        'simulated' => $result->simulated,
+                        'error' => $result->success ? null : $result->message,
+                    ]),
+                );
+
+                return $result->success;
+            }
+
             $ok = $this->driver()->send($mobile, $message, $meta);
             $this->logSms($mobile, $ok ? 'sent' : 'failed', $meta);
 
@@ -75,6 +94,131 @@ class SmsService
 
             return false;
         }
+    }
+
+    /**
+     * Notify customer that the order was registered and is awaiting payment.
+     * Prefers Melipayamak shared-service pattern (reaches blacklisted numbers like OTP).
+     */
+    public function sendOrderAwaitingPayment(Order $order): bool
+    {
+        $amount = number_format((int) $order->total_amount);
+
+        return $this->sendOrderLifecycleSms(
+            $order,
+            template: 'order_awaiting_payment',
+            patternName: 'order',
+            tokens: [(string) $order->order_number, $amount],
+            textFallback: fn (): string => "سفارش {$order->order_number} مبلغ {$amount}؛ در انتظار پرداخت.",
+        );
+    }
+
+    /**
+     * Notify customer that payment was confirmed.
+     */
+    public function sendOrderPaid(Order $order): bool
+    {
+        $amount = number_format((int) $order->total_amount);
+
+        return $this->sendOrderLifecycleSms(
+            $order,
+            template: 'order_paid',
+            patternName: 'order_paid',
+            tokens: [(string) $order->order_number, $amount],
+            textFallback: fn (): string => "پرداخت سفارش {$order->order_number} مبلغ {$amount} تایید شد.",
+        );
+    }
+
+    /**
+     * Notify customer that the order was shipped (includes post tracking / courier phone).
+     *
+     * Approved Melipayamak shipped patterns only expose {0} (provider rejects patterns
+     * that end with a variable), so tracking/courier is packed into the first token.
+     */
+    public function sendOrderShipped(Order $order): bool
+    {
+        $order->loadMissing('shippingMethod');
+        $dispatch = $order->shippingDispatchSmsToken();
+        $token = (string) $order->order_number;
+        if ($dispatch !== '' && $dispatch !== 'آله') {
+            $token .= ' '.$dispatch;
+        }
+
+        return $this->sendOrderLifecycleSms(
+            $order,
+            template: 'order_shipped',
+            patternName: 'order_shipped',
+            tokens: [$token],
+            textFallback: fn (): string => "سفارش {$token} ارسال شد. فروشگاه آله",
+        );
+    }
+
+    /**
+     * @param  list<string>  $tokens
+     * @param  callable(): string  $textFallback
+     */
+    private function sendOrderLifecycleSms(
+        Order $order,
+        string $template,
+        string $patternName,
+        array $tokens,
+        callable $textFallback,
+    ): bool {
+        $order->loadMissing(['address', 'user']);
+
+        $mobile = $order->address?->recipient_mobile
+            ?: $order->user?->mobile;
+
+        if (! filled($mobile)) {
+            Log::warning("Order {$template} SMS skipped: no mobile", [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+            ]);
+
+            return false;
+        }
+
+        $mobile = $this->normalizeMobile((string) $mobile);
+        $meta = [
+            'template' => $template,
+            'order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'total_amount' => (int) $order->total_amount,
+        ];
+
+        $bodyId = $this->meliPayamak->namedPatternCode($patternName);
+        if ($bodyId !== '') {
+            try {
+                $result = $this->meliPayamak->sendNamedOrderPattern($patternName, $mobile, $tokens);
+
+                $this->logSms(
+                    $mobile,
+                    $result->success ? 'sent' : 'failed',
+                    array_merge($meta, [
+                        'channel' => 'pattern',
+                        'body_id' => $bodyId,
+                        'provider_message_id' => $result->providerMessageId,
+                        'error' => $result->success ? null : $result->message,
+                        'message_preview' => 'pattern:'.implode('/', $tokens),
+                    ]),
+                );
+
+                return $result->success;
+            } catch (Throwable $e) {
+                Log::error("Order {$template} pattern SMS failed", [
+                    'order_id' => $order->id,
+                    'error' => $e->getMessage(),
+                ]);
+                $this->logSms($mobile, 'failed', array_merge($meta, [
+                    'channel' => 'pattern',
+                    'error' => $e->getMessage(),
+                ]));
+
+                return false;
+            }
+        }
+
+        return $this->send($mobile, $textFallback(), $meta);
     }
 
     public function normalizeMobile(string $mobile): string

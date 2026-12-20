@@ -78,6 +78,53 @@ class ProductIndex extends Component
         session()->flash('status', 'محصولات انتخاب‌شده به پیش‌نویس تغییر کردند.');
     }
 
+    public function bulkDelete(): void
+    {
+        $this->authorize('products.update');
+
+        $ids = array_values(array_unique(array_map('intval', $this->selected)));
+        if ($ids === []) {
+            return;
+        }
+
+        $products = Product::query()->whereIn('id', $ids)->get();
+        $count = 0;
+
+        foreach ($products as $product) {
+            // ابتدا از انتشار خارج شود، بعد soft-delete
+            if ($product->status !== 'draft' || $product->published_at !== null) {
+                $product->forceFill([
+                    'status' => 'draft',
+                    'published_at' => null,
+                ])->save();
+            }
+
+            $product->delete();
+            $count++;
+        }
+
+        $this->selected = [];
+        $this->resetPage();
+        session()->flash('status', $count > 0 ? $count.' محصول پاک شد.' : 'محصولی برای پاک کردن یافت نشد.');
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    public function toggleSelectPage(array $ids): void
+    {
+        $ids = array_map('intval', $ids);
+        $allSelected = $ids !== [] && collect($ids)->every(fn (int $id) => in_array($id, $this->selected, true));
+
+        if ($allSelected) {
+            $this->selected = array_values(array_diff($this->selected, $ids));
+
+            return;
+        }
+
+        $this->selected = array_values(array_unique([...$this->selected, ...$ids]));
+    }
+
     public function render(): View
     {
         $products = Product::query()

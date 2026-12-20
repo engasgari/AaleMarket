@@ -4,7 +4,6 @@ namespace App\Modules\Orders\Livewire;
 
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
-use App\Modules\Payments\Services\PaymentService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -22,10 +21,14 @@ class OrderShowPage extends Component
             abort(403);
         }
 
+        if ($order->isHiddenFromCustomer()) {
+            abort(404);
+        }
+
         $this->order = $order->load(['items', 'address', 'statusHistories', 'payments']);
     }
 
-    public function payOnline(PaymentService $payments)
+    public function hideOrder(OrderService $orders)
     {
         $this->order->refresh();
 
@@ -33,46 +36,24 @@ class OrderShowPage extends Component
             abort(403);
         }
 
-        if (! $this->order->isAwaitingPayment() || ! $this->order->usesOnlinePayment()) {
-            $this->dispatch('toast', message: 'این سفارش قابل پرداخت آنلاین نیست.', type: 'error');
-
-            return null;
-        }
-
         try {
-            $payment = $payments->createPaymentForOrder($this->order, Auth::user());
-            $redirectUrl = $payments->redirectToGateway($payment);
+            $orders->hideOrderFromCustomer($this->order, Auth::user());
+            $this->dispatch('toast', message: 'سفارش از لیست شما حذف شد.', type: 'success');
 
-            return redirect()->away($redirectUrl);
+            return $this->redirect(route('account.orders.index'), navigate: true);
         } catch (ValidationException $e) {
-            $this->dispatch('toast', message: collect($e->errors())->flatten()->first() ?: 'خطا در اتصال به درگاه.', type: 'error');
+            $this->dispatch('toast', message: collect($e->errors())->flatten()->first() ?: 'حذف از لیست ممکن نیست.', type: 'error');
         } catch (Throwable $e) {
-            $this->dispatch('toast', message: $e->getMessage() ?: 'خطا در اتصال به درگاه.', type: 'error');
+            $this->dispatch('toast', message: $e->getMessage() ?: 'حذف از لیست ممکن نیست.', type: 'error');
         }
 
         return null;
     }
 
+    /** @deprecated compatibility */
     public function deleteUnpaid(OrderService $orders)
     {
-        $this->order->refresh();
-
-        if ($this->order->user_id !== Auth::id()) {
-            abort(403);
-        }
-
-        try {
-            $orders->deleteUnpaidOrder($this->order, Auth::user());
-            $this->dispatch('toast', message: 'سفارش پرداخت‌نشده حذف شد.', type: 'success');
-
-            return $this->redirect(route('account.orders.index'), navigate: true);
-        } catch (ValidationException $e) {
-            $this->dispatch('toast', message: collect($e->errors())->flatten()->first() ?: 'حذف سفارش ممکن نیست.', type: 'error');
-        } catch (Throwable $e) {
-            $this->dispatch('toast', message: $e->getMessage() ?: 'حذف سفارش ممکن نیست.', type: 'error');
-        }
-
-        return null;
+        return $this->hideOrder($orders);
     }
 
     public function render()

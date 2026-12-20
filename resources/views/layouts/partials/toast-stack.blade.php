@@ -1,6 +1,6 @@
 <div
     id="aale-toast-stack"
-    class="pointer-events-none fixed bottom-4 left-4 z-[90] flex w-[min(100%-2rem,20rem)] flex-col-reverse gap-2"
+    class="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 z-[90] flex w-[min(100%-2rem,20rem)] flex-col-reverse gap-2 md:bottom-4"
     x-data
     x-cloak
 >

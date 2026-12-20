@@ -4,7 +4,6 @@ namespace App\Modules\Orders\Livewire;
 
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
-use App\Modules\Payments\Services\PaymentService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -19,60 +18,48 @@ class OrderListPage extends Component
 {
     use WithPagination;
 
-    public function payOnline(int $orderId, PaymentService $payments)
+    public function hideOrder(int $orderId, OrderService $orders): void
     {
         $order = Order::query()
             ->where('user_id', Auth::id())
+            ->whereNull('customer_hidden_at')
             ->whereKey($orderId)
             ->firstOrFail();
 
-        if (! $order->isAwaitingPayment()) {
-            $this->dispatch('toast', message: 'این سفارش قابل پرداخت نیست.', type: 'error');
-
-            return null;
-        }
-
         try {
-            $payment = $payments->createPaymentForOrder($order, Auth::user());
-            $redirectUrl = $payments->redirectToGateway($payment);
-
-            return redirect()->away($redirectUrl);
+            $orders->hideOrderFromCustomer($order, Auth::user());
+            $this->dispatch('toast', message: 'سفارش از لیست شما حذف شد.', type: 'success');
         } catch (ValidationException $e) {
-            $this->dispatch('toast', message: collect($e->errors())->flatten()->first() ?: 'خطا در اتصال به درگاه.', type: 'error');
+            $this->dispatch('toast', message: collect($e->errors())->flatten()->first() ?: 'حذف از لیست ممکن نیست.', type: 'error');
         } catch (Throwable $e) {
-            $this->dispatch('toast', message: $e->getMessage() ?: 'خطا در اتصال به درگاه.', type: 'error');
+            $this->dispatch('toast', message: $e->getMessage() ?: 'حذف از لیست ممکن نیست.', type: 'error');
         }
-
-        return null;
     }
 
+    /** @deprecated compatibility for older wire:click names */
     public function deleteUnpaid(int $orderId, OrderService $orders): void
     {
-        $order = Order::query()
-            ->where('user_id', Auth::id())
-            ->whereKey($orderId)
-            ->firstOrFail();
-
-        try {
-            $orders->deleteUnpaidOrder($order, Auth::user());
-            $this->dispatch('toast', message: 'سفارش پرداخت‌نشده حذف شد.', type: 'success');
-        } catch (ValidationException $e) {
-            $this->dispatch('toast', message: collect($e->errors())->flatten()->first() ?: 'حذف سفارش ممکن نیست.', type: 'error');
-        } catch (Throwable $e) {
-            $this->dispatch('toast', message: $e->getMessage() ?: 'حذف سفارش ممکن نیست.', type: 'error');
-        }
+        $this->hideOrder($orderId, $orders);
     }
 
-    public function render()
+    public function render(OrderService $orders)
     {
-        $orders = Order::query()
+        // Keep an open cart visible as a draft under «سفارش‌های من».
+        try {
+            $orders->syncDraftFromCart(Auth::user());
+        } catch (Throwable) {
+            // Listing must never break if draft sync fails.
+        }
+
+        $orderList = Order::query()
             ->where('user_id', Auth::id())
+            ->visibleToCustomer()
             ->with(['items'])
             ->orderByDesc('created_at')
-            ->paginate(10);
+            ->paginate(15);
 
         return view('livewire.orders.order-list-page', [
-            'orders' => $orders,
+            'orders' => $orderList,
             'currencyLabel' => config('aale.currency_label', 'ریال'),
         ]);
     }

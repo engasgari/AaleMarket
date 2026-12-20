@@ -12,6 +12,7 @@ class ProductAttribute extends Model
         'attribute_id',
         'attribute_value_id',
         'value_text',
+        'sort_order',
     ];
 
     protected function casts(): array
@@ -20,6 +21,7 @@ class ProductAttribute extends Model
             'product_id' => 'integer',
             'attribute_id' => 'integer',
             'attribute_value_id' => 'integer',
+            'sort_order' => 'integer',
         ];
     }
 

@@ -1,6 +1,6 @@
-<footer class="mt-auto border-t border-line bg-surface-secondary">
-    <div class="container-store py-12">
-        <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+<footer class="mt-auto border-t border-line bg-surface-secondary pb-2 md:pb-0">
+    <div class="container-store py-8 md:py-12">
+        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 md:gap-10">
             <div>
                 <div class="text-lg font-semibold text-primary mb-3">آله مارکت</div>
                 <p class="text-sm leading-7 text-ink-muted">
@@ -21,9 +21,9 @@
             <div>
                 <h3 class="mb-3 text-sm font-semibold text-ink">راهنما</h3>
                 <ul class="space-y-2 text-sm text-ink-muted">
-                    <li><a href="{{ url('/pages/shopping-guide') }}" class="hover:text-ink">راهنمای خرید</a></li>
-                    <li><a href="{{ url('/pages/privacy') }}" class="hover:text-ink">حریم خصوصی</a></li>
-                    <li><a href="{{ url('/pages/terms') }}" class="hover:text-ink">قوانین و مقررات</a></li>
+                    <li><a href="{{ route('pages.shopping-guide') }}" class="hover:text-ink">راهنمای خرید</a></li>
+                    <li><a href="{{ route('pages.privacy') }}" class="hover:text-ink">حریم خصوصی</a></li>
+                    <li><a href="{{ route('pages.terms') }}" class="hover:text-ink">قوانین و مقررات</a></li>
                 </ul>
             </div>
 

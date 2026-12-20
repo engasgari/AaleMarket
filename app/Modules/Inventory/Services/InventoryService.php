@@ -142,6 +142,8 @@ class InventoryService
         ?int $variantId = null,
         ?int $userId = null,
         ?string $notes = null,
+        ?string $referenceType = null,
+        ?int $referenceId = null,
     ): void {
         if ($fromWarehouseId === $toWarehouseId) {
             throw new InvalidArgumentException('انبار مبدأ و مقصد یکسان است.');
@@ -149,7 +151,7 @@ class InventoryService
 
         $this->assertPositive($quantity);
 
-        DB::transaction(function () use ($fromWarehouseId, $toWarehouseId, $productId, $quantity, $variantId, $userId, $notes) {
+        DB::transaction(function () use ($fromWarehouseId, $toWarehouseId, $productId, $quantity, $variantId, $userId, $notes, $referenceType, $referenceId) {
             $from = $this->lockStock($fromWarehouseId, $productId, $variantId);
             $available = (int) $from->quantity - (int) $from->reserved_quantity;
 
@@ -160,13 +162,13 @@ class InventoryService
             $beforeFrom = (int) $from->quantity;
             $from->quantity = $beforeFrom - $quantity;
             $from->save();
-            $this->recordMovement($from, 'transfer_out', $quantity, $beforeFrom, (int) $from->quantity, $notes, $userId);
+            $this->recordMovement($from, 'transfer_out', $quantity, $beforeFrom, (int) $from->quantity, $notes, $userId, $referenceType, $referenceId);
 
             $to = $this->lockStock($toWarehouseId, $productId, $variantId);
             $beforeTo = (int) $to->quantity;
             $to->quantity = $beforeTo + $quantity;
             $to->save();
-            $this->recordMovement($to, 'transfer_in', $quantity, $beforeTo, (int) $to->quantity, $notes, $userId);
+            $this->recordMovement($to, 'transfer_in', $quantity, $beforeTo, (int) $to->quantity, $notes, $userId, $referenceType, $referenceId);
         });
     }
 
@@ -328,6 +330,13 @@ class InventoryService
 
     public function defaultWarehouse(): Warehouse
     {
+        if (request()->attributes->has('inv.default_warehouse')) {
+            /** @var Warehouse $cached */
+            $cached = request()->attributes->get('inv.default_warehouse');
+
+            return $cached;
+        }
+
         $warehouse = Warehouse::query()->where('is_default', true)->where('is_active', true)->first()
             ?? Warehouse::query()->where('is_active', true)->first();
 
@@ -335,24 +344,59 @@ class InventoryService
             throw new RuntimeException('انبار فعالی تعریف نشده است.');
         }
 
+        request()->attributes->set('inv.default_warehouse', $warehouse);
+
         return $warehouse;
     }
 
     public function availableQuantity(int $productId, ?int $variantId = null, ?int $warehouseId = null): int
     {
-        $query = InventoryStock::query()->where('product_id', $productId);
+        $warehouseId ??= (int) $this->defaultWarehouse()->id;
 
+        // Variant-specific rows are rare on cards — keep a direct query.
         if ($variantId) {
-            $query->where('product_variant_id', $variantId);
-        } else {
-            $query->whereNull('product_variant_id');
+            return (int) InventoryStock::query()
+                ->where('warehouse_id', $warehouseId)
+                ->where('product_id', $productId)
+                ->where('product_variant_id', $variantId)
+                ->get()
+                ->sum(fn (InventoryStock $stock) => $stock->available_quantity);
         }
 
-        if ($warehouseId) {
-            $query->where('warehouse_id', $warehouseId);
+        // One warehouse stock map per request — product cards used to N+1 this.
+        $map = $this->baseProductAvailabilityMap($warehouseId);
+
+        return (int) ($map[$productId] ?? 0);
+    }
+
+    /**
+     * @return array<int, int> product_id => available qty (non-variant rows)
+     */
+    public function baseProductAvailabilityMap(?int $warehouseId = null): array
+    {
+        $warehouseId ??= (int) $this->defaultWarehouse()->id;
+        $cacheKey = 'inv.base_avail_map.'.$warehouseId;
+
+        if (request()->attributes->has($cacheKey)) {
+            /** @var array<int, int> $cached */
+            $cached = request()->attributes->get($cacheKey);
+
+            return $cached;
         }
 
-        return (int) $query->get()->sum(fn (InventoryStock $stock) => $stock->available_quantity);
+        $map = InventoryStock::query()
+            ->where('warehouse_id', $warehouseId)
+            ->whereNull('product_variant_id')
+            ->get(['product_id', 'quantity', 'reserved_quantity'])
+            ->groupBy('product_id')
+            ->map(function ($rows) {
+                return (int) $rows->sum(fn (InventoryStock $stock) => $stock->available_quantity);
+            })
+            ->all();
+
+        request()->attributes->set($cacheKey, $map);
+
+        return $map;
     }
 
     private function lockStock(int $warehouseId, int $productId, ?int $variantId): InventoryStock

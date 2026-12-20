@@ -6,14 +6,17 @@ use App\Models\User;
 use App\Modules\Cart\Services\CartService;
 use App\Modules\Customers\Models\CustomerProfile;
 use App\Modules\Identity\Models\LoginHistory;
+use App\Modules\Orders\Services\OrderService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AuthSessionService
 {
     public function __construct(
         private readonly CartService $cart,
+        private readonly OrderService $orders,
     ) {}
 
     public function loginUser(User $user, string $method = 'otp'): void
@@ -25,12 +28,22 @@ class AuthSessionService
             ]);
         }
 
-        $guestSessionId = session()->getId();
+        $guestSessionId = (string) session()->getId();
 
         Auth::login($user, true);
-        request()->session()->regenerate();
+        session()->regenerate();
 
+        // Merge any guest-session lines into the durable user cart, then resolve it
+        // so subsequent requests always see the account-bound basket.
         $this->cart->mergeGuestCartBySessionId($user, $guestSessionId);
+        $this->cart->getOrCreateForUser($user);
+
+        try {
+            // Open cart becomes a resumable draft under «سفارش‌های من».
+            $this->orders->syncDraftFromCart($user);
+        } catch (Throwable) {
+            // Login must succeed even if draft sync fails.
+        }
 
         $user->forceFill([
             'last_login_at' => now(),

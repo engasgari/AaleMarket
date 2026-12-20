@@ -27,6 +27,10 @@ class CategoryShow extends Component
     #[Url(as: 'sort', history: true, except: 'newest')]
     public string $sort = 'newest';
 
+    /** @var array<int|string, int|string|null> */
+    #[Url(as: 'attrs', history: true, except: [])]
+    public array $attrFilters = [];
+
     public function mount(Category $category): void
     {
         if (! $category->is_active) {
@@ -46,6 +50,7 @@ class CategoryShow extends Component
         return view('livewire.catalog.category-show', [
             'products' => $this->paginatedProducts($catalog),
             'brands' => $catalog->activeBrandsForFilter(),
+            'filterableAttributes' => $catalog->filterableAttributesForFilter($this->categoryId),
             'cartQuantities' => $this->cartQuantities($cart),
         ])->layout('layouts.storefront', [
             'title' => $title,

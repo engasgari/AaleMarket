@@ -18,9 +18,9 @@ class MeliPayamakSmsDriver implements SmsDriverInterface
 
     public function send(string $mobile, string $message, array $data = []): bool
     {
-        throw new RuntimeException(
-            'ارسال متن آزاد برای OTP توصیه نمی‌شود. از الگوی تأییدشده ملی‌پیامک استفاده کنید.'
-        );
+        $result = $this->meliPayamak->sendText($mobile, $message);
+
+        return $result->success;
     }
 
     public function sendPattern(string $mobile, string $patternCode, array $tokens = []): bool

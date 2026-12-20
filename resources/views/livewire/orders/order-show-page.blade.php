@@ -9,25 +9,40 @@
 
     @include('livewire.catalog.partials.flash')
 
-    @if($order->isAwaitingPayment() && $order->usesOnlinePayment())
+    @if($order->isResumableCheckout())
         <div class="mt-6 flex flex-wrap items-center gap-3 border border-line bg-surface-secondary px-4 py-4">
-            <p class="me-auto text-sm text-ink">این سفارش هنوز پرداخت نشده است.</p>
+            <p class="me-auto text-sm text-ink">این سفارش به‌صورت پیش‌نویس در مرحله تأیید و پرداخت مانده است. می‌توانید ادامه دهید؛ قیمت‌ها در صورت تغییر به‌روز می‌شوند.</p>
+            <a href="{{ route('checkout', ['resume' => $order->id]) }}" class="btn-primary">
+                ادامه خرید
+            </a>
             <button
                 type="button"
-                wire:click="payOnline"
-                wire:loading.attr="disabled"
-                class="btn-primary"
-            >
-                پرداخت آنلاین
-            </button>
-            <button
-                type="button"
-                wire:click="deleteUnpaid"
-                wire:confirm="سفارش پرداخت‌نشده حذف شود؟"
+                wire:click="hideOrder"
+                wire:confirm="این سفارش فقط از لیست شما حذف می‌شود و در پنل مدیریت باقی می‌ماند. ادامه؟"
                 wire:loading.attr="disabled"
                 class="inline-flex h-10 w-10 items-center justify-center rounded-md border border-danger/30 text-danger transition-colors hover:bg-danger/10"
-                aria-label="حذف سفارش پرداخت‌نشده"
-                title="حذف سفارش"
+                aria-label="حذف از لیست من"
+                title="حذف از لیست من"
+            >
+                <i class="fa-solid fa-trash-can text-base" aria-hidden="true"></i>
+            </button>
+        </div>
+    @endif
+
+    @if($order->isAwaitingPayment())
+        <div class="mt-6 flex flex-wrap items-center gap-3 border border-line bg-surface-secondary px-4 py-4">
+            <p class="me-auto text-sm text-ink">این سفارش هنوز پرداخت نشده است. روش پرداخت را انتخاب کنید.</p>
+            <a href="{{ route('account.orders.pay', $order) }}" class="btn-primary">
+                پرداخت
+            </a>
+            <button
+                type="button"
+                wire:click="hideOrder"
+                wire:confirm="این سفارش فقط از لیست شما حذف می‌شود و در پنل مدیریت باقی می‌ماند. ادامه؟"
+                wire:loading.attr="disabled"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-md border border-danger/30 text-danger transition-colors hover:bg-danger/10"
+                aria-label="حذف از لیست من"
+                title="حذف از لیست من"
             >
                 <i class="fa-solid fa-trash-can text-base" aria-hidden="true"></i>
             </button>
@@ -45,15 +60,29 @@
             </div>
             <button
                 type="button"
-                wire:click="deleteUnpaid"
-                wire:confirm="سفارش حذف شود؟"
+                wire:click="hideOrder"
+                wire:confirm="این سفارش فقط از لیست شما حذف می‌شود و در پنل مدیریت باقی می‌ماند. ادامه؟"
                 wire:loading.attr="disabled"
                 class="btn-ghost text-danger"
             >
-                حذف سفارش
+                حذف از لیست من
             </button>
         </div>
     @endif
+
+    @unless($order->isResumableCheckout() || $order->isAwaitingPayment() || $order->isAwaitingPaymentReview())
+        <div class="mt-6 flex justify-end">
+            <button
+                type="button"
+                wire:click="hideOrder"
+                wire:confirm="این سفارش فقط از لیست شما حذف می‌شود و در پنل مدیریت باقی می‌ماند. ادامه؟"
+                wire:loading.attr="disabled"
+                class="btn-ghost text-danger text-sm"
+            >
+                حذف از لیست من
+            </button>
+        </div>
+    @endunless
 
     <div class="mt-8 grid gap-8 lg:grid-cols-2">
         <section class="border border-line p-6">
@@ -72,6 +101,12 @@
                     <div class="flex justify-between"><dt>تخفیف</dt><dd dir="ltr">−{{ number_format($order->discount_amount) }}</dd></div>
                 @endif
                 <div class="flex justify-between"><dt class="text-ink-muted">ارسال ({{ $order->shipping_method_name }})</dt><dd dir="ltr">{{ number_format($order->shipping_amount) }}</dd></div>
+                @if($order->shipping_tracking_code)
+                    <div class="flex justify-between"><dt class="text-ink-muted">کد پیگیری پست</dt><dd dir="ltr">{{ $order->shipping_tracking_code }}</dd></div>
+                @endif
+                @if($order->shipping_courier_phone)
+                    <div class="flex justify-between"><dt class="text-ink-muted">شماره پیک</dt><dd dir="ltr">{{ $order->shipping_courier_phone }}</dd></div>
+                @endif
                 @if($order->payment_method_name)
                     <div class="flex justify-between"><dt class="text-ink-muted">پرداخت</dt><dd>{{ $order->payment_method_name }}</dd></div>
                 @endif
@@ -95,7 +130,7 @@
                     <h2 class="font-medium">تاریخچه وضعیت</h2>
                     <ul class="mt-2 space-y-2 text-ink-muted">
                         @foreach ($order->statusHistories as $history)
-                            <li>{{ $history->created_at?->format('Y/m/d H:i') }} — {{ $history->note ?: $history->to_status }}</li>
+                            <li>{{ \App\Support\Helpers\JalaliDate::format($history->created_at) }} — {{ $history->note ?: $history->to_status }}</li>
                         @endforeach
                     </ul>
                 </div>

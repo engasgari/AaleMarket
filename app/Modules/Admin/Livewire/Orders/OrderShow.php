@@ -162,6 +162,22 @@ class OrderShow extends Component
         $this->dispatch('order-items-changed');
     }
 
+    public function deleteOrder(OrderService $orders): void
+    {
+        $this->authorize('orders.delete');
+
+        try {
+            $orders->deleteOrder($this->order, auth()->id());
+        } catch (\Throwable $e) {
+            $this->toastError($e->getMessage() ?: 'حذف سفارش ممکن نیست.');
+
+            return;
+        }
+
+        session()->flash('status', 'سفارش حذف شد.');
+        $this->redirect(route('admin.orders.index'), navigate: true);
+    }
+
     public function addProduct(int $productId, OrderService $orders): void
     {
         $this->authorize('orders.update');

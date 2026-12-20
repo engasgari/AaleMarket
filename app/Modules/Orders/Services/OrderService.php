@@ -970,6 +970,38 @@ class OrderService
         $this->hideOrderFromCustomer($order, $user);
     }
 
+    /**
+     * Permanently delete an order from admin, restoring reserved or sold stock.
+     */
+    public function deleteOrder(Order $order, ?int $userId = null): void
+    {
+        DB::transaction(function () use ($order, $userId) {
+            $order = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $reservations = $order->stockReservations()->lockForUpdate()->get();
+
+            foreach ($reservations as $reservation) {
+                if ($reservation->status === 'active') {
+                    $this->inventory->releaseReservation($reservation);
+                } elseif ($reservation->status === 'consumed') {
+                    $this->inventory->stockIn(
+                        (int) $reservation->warehouse_id,
+                        (int) $reservation->product_id,
+                        (int) $reservation->quantity,
+                        $reservation->product_variant_id ? (int) $reservation->product_variant_id : null,
+                        'برگشت موجودی پس از حذف سفارش '.$order->order_number,
+                        $userId,
+                        Order::class,
+                        (int) $order->id,
+                    );
+                }
+            }
+
+            $order->stockReservations()->delete();
+            CouponUsage::query()->where('order_id', $order->id)->delete();
+            $order->delete();
+        });
+    }
+
     private function replaceDraftItemsFromCart(Order $order, Cart $cart): void
     {
         $order->items()->delete();

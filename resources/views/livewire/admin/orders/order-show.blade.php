@@ -14,7 +14,18 @@
                 <span class="font-medium text-ink">{{ $order->status->label() }}</span>
             </p>
         </div>
-        <a href="{{ route('admin.orders.index') }}" class="btn-secondary">بازگشت به لیست</a>
+        <div class="flex flex-wrap items-center gap-2">
+            @can('orders.delete')
+                <button
+                    type="button"
+                    class="btn-secondary text-danger"
+                    wire:click="deleteOrder"
+                    wire:confirm="این سفارش حذف شود؟ موجودی رزرو یا فروخته‌شده به انبار برمی‌گردد."
+                    wire:loading.attr="disabled"
+                >حذف سفارش</button>
+            @endcan
+            <a href="{{ route('admin.orders.index') }}" class="btn-secondary">بازگشت به لیست</a>
+        </div>
     </div>
 
     @if (session('status'))
@@ -154,7 +165,7 @@
     <section class="card-surface overflow-hidden">
         <div class="border-b border-line bg-surface-secondary/60 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold text-ink">۲. آیتم‌های سفارش</h2>
-            <span class="text-xs text-ink-muted">قابل ویرایش — تعداد، حذف و افزودن</span>
+            <span class="text-xs text-ink-muted">ویرایش برای همه وضعیت‌ها — تعداد، حذف و افزودن</span>
         </div>
 
         <div class="divide-y divide-line">

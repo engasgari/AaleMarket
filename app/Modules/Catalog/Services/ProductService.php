@@ -108,6 +108,33 @@ class ProductService
         });
     }
 
+    public function moveGalleryImage(Product $product, ProductImage $image, int $offset): void
+    {
+        if ((int) $image->product_id !== (int) $product->id || $offset === 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($product, $image, $offset) {
+            $images = $product->images()->orderBy('sort_order')->orderBy('id')->get()->values();
+            $index = $images->search(fn (ProductImage $row) => (int) $row->id === (int) $image->id);
+            $target = $index === false ? null : $index + $offset;
+
+            if ($index === false || $target < 0 || $target >= $images->count()) {
+                return;
+            }
+
+            $moved = $images[$index];
+            $images[$index] = $images[$target];
+            $images[$target] = $moved;
+
+            foreach ($images as $order => $row) {
+                if ((int) $row->sort_order !== $order) {
+                    $row->update(['sort_order' => $order]);
+                }
+            }
+        });
+    }
+
     public function markMainImage(Product $product, ProductImage $image): void
     {
         if ((int) $image->product_id !== (int) $product->id) {

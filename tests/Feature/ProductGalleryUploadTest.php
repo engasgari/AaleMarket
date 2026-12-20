@@ -111,4 +111,39 @@ class ProductGalleryUploadTest extends TestCase
         $this->assertSame($second->path, $product->main_image_path);
         $this->assertTrue((bool) $second->fresh()->is_main);
     }
+
+    public function test_admin_can_reorder_product_images(): void
+    {
+        Storage::fake('public');
+
+        $admin = $this->adminUser();
+
+        Livewire::actingAs($admin)
+            ->test(ProductForm::class)
+            ->set('name', 'محصول ترتیب گالری')
+            ->set('slug', 'gallery-order-test')
+            ->set('sku', 'SKU-GALLERY-3')
+            ->set('purchase_price', 1000)
+            ->set('selling_price', 2000)
+            ->set('status', 'draft')
+            ->set('gallery_uploads', [
+                UploadedFile::fake()->image('one.jpg'),
+                UploadedFile::fake()->image('two.jpg'),
+                UploadedFile::fake()->image('three.jpg'),
+            ])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $product = Product::query()->where('sku', 'SKU-GALLERY-3')->firstOrFail();
+        $ordered = $product->images()->orderBy('sort_order')->orderBy('id')->get();
+
+        Livewire::actingAs($admin)
+            ->test(ProductForm::class, ['product' => $product->fresh()])
+            ->call('moveImage', $ordered[2]->id, -1)
+            ->assertHasNoErrors();
+
+        $reordered = $product->images()->orderBy('sort_order')->orderBy('id')->pluck('id')->all();
+
+        $this->assertSame([$ordered[0]->id, $ordered[2]->id, $ordered[1]->id], $reordered);
+    }
 }

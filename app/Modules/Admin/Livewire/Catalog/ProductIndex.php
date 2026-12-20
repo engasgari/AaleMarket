@@ -129,6 +129,7 @@ class ProductIndex extends Component
     {
         $products = Product::query()
             ->with('brand:id,name')
+            ->withCount('images')
             ->when($this->search !== '', function ($query) {
                 $term = '%'.$this->search.'%';
                 $query->where(function ($q) use ($term) {

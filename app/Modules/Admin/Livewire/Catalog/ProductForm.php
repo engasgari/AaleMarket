@@ -267,6 +267,41 @@ class ProductForm extends Component
         $this->gallery_uploads = array_values($this->gallery_uploads);
     }
 
+    public function movePendingUpload(int $index, int $offset): void
+    {
+        $target = $index + $offset;
+        if (! isset($this->gallery_uploads[$index], $this->gallery_uploads[$target])) {
+            return;
+        }
+
+        $current = $this->gallery_uploads[$index];
+        $this->gallery_uploads[$index] = $this->gallery_uploads[$target];
+        $this->gallery_uploads[$target] = $current;
+        $this->gallery_uploads = array_values($this->gallery_uploads);
+    }
+
+    public function moveImage(int $imageId, int $offset, ProductService $productService): void
+    {
+        if (! $this->product) {
+            return;
+        }
+
+        $this->authorize('products.update');
+
+        $image = ProductImage::query()
+            ->where('product_id', $this->product->id)
+            ->whereKey($imageId)
+            ->first();
+
+        if (! $image) {
+            return;
+        }
+
+        $productService->moveGalleryImage($this->product, $image, $offset);
+        $this->product->unsetRelation('images');
+        $this->product->load('images');
+    }
+
     public function deleteImage(int $imageId, ProductService $productService): void
     {
         if (! $this->product) {

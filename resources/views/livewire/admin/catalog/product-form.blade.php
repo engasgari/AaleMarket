@@ -104,55 +104,114 @@
             <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="text-sm font-semibold text-ink">تصاویر محصول</h2>
-                    <p class="mt-1 text-xs text-ink-muted">می‌توانید چند عکس را با هم انتخاب کنید. اولین تصویر یا مورد «اصلی» در فهرست فروشگاه نمایش داده می‌شود. حداکثر ۸ مگابایت برای هر فایل.</p>
+                    <p class="mt-1 text-xs text-ink-muted">چند عکس را با هم انتخاب کنید. قبل از بارگذاری، تصویرهای بزرگ کوچک می‌شوند. با بالا و پایین ترتیب نمایش را مشخص کنید. مورد «اصلی» در فهرست فروشگاه دیده می‌شود.</p>
                 </div>
             </div>
 
             @if ($existingImages !== [])
-                <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    @foreach ($existingImages as $image)
-                        <div wire:key="product-image-{{ $image['id'] }}" class="overflow-hidden rounded-md border border-line bg-surface-secondary/40">
-                            <div class="relative">
-                                <img src="{{ $image['url'] }}" alt="" class="h-32 w-full object-cover">
+                <div class="mb-4 flex flex-wrap gap-2">
+                    @foreach ($existingImages as $index => $image)
+                        <div wire:key="product-image-{{ $image['id'] }}" class="w-[5.75rem] overflow-hidden rounded-md border border-line bg-surface-secondary/40">
+                            <div class="relative flex h-16 items-center justify-center bg-surface">
+                                <img src="{{ $image['url'] }}" alt="" class="h-16 w-16 object-contain">
                                 @if ($image['is_main'])
-                                    <span class="absolute right-2 top-2 rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-white">اصلی</span>
+                                    <span class="absolute right-1 top-1 rounded bg-primary px-1 py-0.5 text-[10px] font-medium text-white">اصلی</span>
                                 @endif
                             </div>
-                            <div class="flex items-center justify-between gap-1 p-2">
+                            <div class="flex items-center justify-center gap-0.5 px-1 pt-1">
+                                <button type="button" wire:click="moveImage({{ $image['id'] }}, -1)" class="btn-ghost px-1 py-0.5 text-[11px]" @disabled($index === 0) aria-label="انتقال به قبل">بالا</button>
+                                <button type="button" wire:click="moveImage({{ $image['id'] }}, 1)" class="btn-ghost px-1 py-0.5 text-[11px]" @disabled($index === count($existingImages) - 1) aria-label="انتقال به بعد">پایین</button>
+                            </div>
+                            <div class="flex flex-col items-stretch gap-0.5 p-1">
                                 @unless ($image['is_main'])
-                                    <button type="button" wire:click="setMainImage({{ $image['id'] }})" class="btn-ghost px-2 py-1 text-xs">انتخاب اصلی</button>
+                                    <button type="button" wire:click="setMainImage({{ $image['id'] }})" class="btn-ghost px-1 py-0.5 text-[11px]">اصلی</button>
                                 @else
-                                    <span class="px-2 text-xs text-ink-muted">تصویر اصلی</span>
+                                    <span class="px-1 text-center text-[11px] text-ink-muted">تصویر اصلی</span>
                                 @endunless
-                                <button type="button" wire:click="deleteImage({{ $image['id'] }})" wire:confirm="این تصویر حذف شود؟" class="btn-ghost px-2 py-1 text-xs text-danger">حذف</button>
+                                <button type="button" wire:click="deleteImage({{ $image['id'] }})" wire:confirm="این تصویر حذف شود؟" class="btn-ghost px-1 py-0.5 text-[11px] text-danger">حذف</button>
                             </div>
                         </div>
                     @endforeach
                 </div>
             @endif
 
-            <label class="label" for="gallery_uploads">افزودن تصویر</label>
-            <input
-                wire:model="gallery_uploads"
-                id="gallery_uploads"
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                multiple
-                class="block w-full text-sm text-ink-muted"
+            <div
+                x-data="{
+                    busy: false,
+                    async shrink(file) {
+                        if (! file.type.startsWith('image/') || file.type === 'image/gif') return file;
+                        try {
+                            const bitmap = await createImageBitmap(file);
+                            const max = 1600;
+                            const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+                            if (scale === 1 && file.size <= 450000) {
+                                bitmap.close();
+                                return file;
+                            }
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                            canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                            bitmap.close();
+                            const type = file.type === 'image/png' || file.type === 'image/webp' ? file.type : 'image/jpeg';
+                            const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, type === 'image/png' ? undefined : 0.82));
+                            if (! blob || blob.size >= file.size) return file;
+                            const ext = type === 'image/png' ? 'png' : (type === 'image/webp' ? 'webp' : 'jpg');
+                            const name = file.name.replace(/\.[^.]+$/, '') + '.' + ext;
+                            return new File([blob], name, { type });
+                        } catch (error) {
+                            return file;
+                        }
+                    },
+                    async pick(event) {
+                        const input = event.target;
+                        const files = Array.from(input.files || []);
+                        input.value = '';
+                        if (! files.length || this.busy) return;
+                        this.busy = true;
+                        try {
+                            const prepared = [];
+                            for (const file of files) prepared.push(await this.shrink(file));
+                            await new Promise((resolve, reject) => {
+                                this.$wire.uploadMultiple('gallery_uploads', prepared, () => resolve(), () => reject());
+                            });
+                        } finally {
+                            this.busy = false;
+                        }
+                    },
+                }"
             >
-            <div wire:loading wire:target="gallery_uploads" class="mt-2 text-xs text-ink-muted">در حال بارگذاری تصاویر…</div>
+                <label class="label" for="gallery_uploads">افزودن تصویر</label>
+                <input
+                    id="gallery_uploads"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    class="block w-full text-sm text-ink-muted"
+                    @change="pick($event)"
+                    :disabled="busy"
+                >
+                <div x-show="busy" x-cloak class="mt-2 text-xs text-ink-muted">در حال آماده‌سازی و بارگذاری تصاویر…</div>
+                <div wire:loading wire:target="gallery_uploads" class="mt-2 text-xs text-ink-muted">در حال بارگذاری تصاویر…</div>
+            </div>
             @error('gallery_uploads') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
             @error('gallery_uploads.*') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
 
             @if ($gallery_uploads !== [])
-                <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div class="mt-3 flex flex-wrap gap-2">
                     @foreach ($gallery_uploads as $index => $upload)
                         @if ($upload)
-                            <div wire:key="pending-upload-{{ $index }}" class="overflow-hidden rounded-md border border-dashed border-line">
-                                <img src="{{ $upload->temporaryUrl() }}" alt="" class="h-32 w-full object-cover">
-                                <div class="flex items-center justify-between p-2">
-                                    <span class="text-xs text-ink-muted">آماده ذخیره</span>
-                                    <button type="button" wire:click="removePendingUpload({{ $index }})" class="btn-ghost px-2 py-1 text-xs text-danger">حذف</button>
+                            <div wire:key="pending-upload-{{ $index }}" class="w-[5.75rem] overflow-hidden rounded-md border border-dashed border-line">
+                                <div class="flex h-16 items-center justify-center bg-surface">
+                                    <img src="{{ $upload->temporaryUrl() }}" alt="" class="h-16 w-16 object-contain">
+                                </div>
+                                <div class="flex items-center justify-center gap-0.5 px-1 pt-1">
+                                    <button type="button" wire:click="movePendingUpload({{ $index }}, -1)" class="btn-ghost px-1 py-0.5 text-[11px]" @disabled($index === 0)>بالا</button>
+                                    <button type="button" wire:click="movePendingUpload({{ $index }}, 1)" class="btn-ghost px-1 py-0.5 text-[11px]" @disabled($index === count($gallery_uploads) - 1)>پایین</button>
+                                </div>
+                                <div class="flex items-center justify-between px-1 pb-1">
+                                    <span class="text-[10px] text-ink-muted">آماده</span>
+                                    <button type="button" wire:click="removePendingUpload({{ $index }})" class="btn-ghost px-1 py-0.5 text-[11px] text-danger">حذف</button>
                                 </div>
                             </div>
                         @endif

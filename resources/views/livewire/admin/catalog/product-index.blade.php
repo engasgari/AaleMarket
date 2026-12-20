@@ -66,6 +66,7 @@
                                 >
                             </th>
                         @endcan
+                        <th class="px-3 py-2 text-right font-medium">تصویر</th>
                         <th class="px-3 py-2 text-right font-medium">نام</th>
                         <th class="px-3 py-2 text-right font-medium">SKU</th>
                         <th class="px-3 py-2 text-right font-medium">برند</th>
@@ -82,6 +83,20 @@
                                     <input type="checkbox" wire:model.live="selected" value="{{ $product->id }}" class="rounded border-line">
                                 </td>
                             @endcan
+                            <td class="px-3 py-2">
+                                @php
+                                    $imageUrl = $product->mainImageUrl();
+                                    $hasImage = filled($imageUrl) || (int) $product->images_count > 0;
+                                @endphp
+                                @if ($hasImage && $imageUrl)
+                                    <div class="flex items-center gap-2">
+                                        <img src="{{ $imageUrl }}" alt="" class="h-10 w-10 rounded border border-line bg-surface object-contain">
+                                        <span class="text-xs text-ink-muted">دارد</span>
+                                    </div>
+                                @else
+                                    <span class="text-xs text-danger">ندارد</span>
+                                @endif
+                            </td>
                             <td class="px-3 py-2 font-medium text-ink">{{ $product->name }}</td>
                             <td class="px-3 py-2 text-ink-muted">{{ $product->sku }}</td>
                             <td class="px-3 py-2 text-ink-muted">{{ $product->brand?->name ?? '—' }}</td>
@@ -102,7 +117,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-3 py-8 text-center text-ink-muted">محصولی یافت نشد.</td>
+                            <td colspan="8" class="px-3 py-8 text-center text-ink-muted">محصولی یافت نشد.</td>
                         </tr>
                     @endforelse
                 </tbody>

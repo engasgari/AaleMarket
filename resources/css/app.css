@@ -159,6 +159,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
+        min-height: 108px;
     }
 
     @media (min-width: 640px) {
@@ -180,8 +181,9 @@
 
     .enamad-seal img {
         display: block;
-        height: 4.75rem;
-        width: auto;
+        width: 108px;
+        height: 108px;
+        object-fit: contain;
         cursor: pointer;
     }
 

@@ -52,7 +52,11 @@
                     referrerpolicy="origin"
                     src="https://trustseal.enamad.ir/logo.aspx?id=9378099&Code=Q35q5DSyP4Jo7f4kb8u88Vrm6P0iF3rq"
                     alt="نماد اعتماد الکترونیکی اینماد"
+                    width="108"
+                    height="108"
                     code="Q35q5DSyP4Jo7f4kb8u88Vrm6P0iF3rq"
+                    data-fallback="{{ asset('images/brand/enamad-logo.png') }}"
+                    onerror="if (this.dataset.fallback) { this.src = this.dataset.fallback; this.removeAttribute('data-fallback'); }"
                 >
             </a>
         </div>

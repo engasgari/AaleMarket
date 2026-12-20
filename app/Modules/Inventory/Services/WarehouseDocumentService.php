@@ -230,6 +230,83 @@ class WarehouseDocumentService
         return $this->approve($document, $userId, $updatePurchasePrice);
     }
 
+    /**
+     * لغو تأیید: اثر سند روی موجودی برمی‌گردد و سند دوباره پیش‌نویس می‌شود.
+     */
+    public function unapprove(WarehouseDocument $document, ?int $userId = null): WarehouseDocument
+    {
+        return DB::transaction(function () use ($document, $userId) {
+            $document = WarehouseDocument::query()->whereKey($document->id)->lockForUpdate()->firstOrFail();
+
+            if ($document->status !== WarehouseDocumentStatus::Posted) {
+                throw ValidationException::withMessages([
+                    'status' => 'فقط سند تأییدشده را می‌توان از تأیید خارج کرد.',
+                ]);
+            }
+
+            $document->load('items');
+            $note = 'برگشت تأیید '.$document->type->shortLabel().' '.$document->document_number;
+
+            try {
+                foreach ($document->items as $item) {
+                    $variantId = $item->product_variant_id ? (int) $item->product_variant_id : null;
+
+                    match ($document->type) {
+                        WarehouseDocumentType::PurchaseIn => $this->inventory->stockOut(
+                            (int) $document->warehouse_id,
+                            (int) $item->product_id,
+                            (int) $item->quantity,
+                            $variantId,
+                            $note,
+                            $userId,
+                            WarehouseDocument::class,
+                            (int) $document->id,
+                        ),
+                        WarehouseDocumentType::StockOut => $this->inventory->stockIn(
+                            (int) $document->warehouse_id,
+                            (int) $item->product_id,
+                            (int) $item->quantity,
+                            $variantId,
+                            $note,
+                            $userId,
+                            WarehouseDocument::class,
+                            (int) $document->id,
+                        ),
+                        WarehouseDocumentType::Transfer => $this->inventory->transfer(
+                            (int) $document->destination_warehouse_id,
+                            (int) $document->warehouse_id,
+                            (int) $item->product_id,
+                            (int) $item->quantity,
+                            $variantId,
+                            $userId,
+                            $note,
+                            WarehouseDocument::class,
+                            (int) $document->id,
+                        ),
+                    };
+                }
+            } catch (RuntimeException $e) {
+                throw ValidationException::withMessages([
+                    'items' => $e->getMessage(),
+                ]);
+            } catch (Throwable $e) {
+                throw ValidationException::withMessages([
+                    'items' => $e->getMessage() ?: 'برگشت موجودی با خطا مواجه شد.',
+                ]);
+            }
+
+            $document->forceFill([
+                'status' => WarehouseDocumentStatus::Draft,
+                'submitted_by' => null,
+                'submitted_at' => null,
+                'posted_by' => null,
+                'posted_at' => null,
+            ])->save();
+
+            return $document->fresh(['items', 'warehouse', 'destinationWarehouse', 'creator', 'submitter', 'poster']);
+        });
+    }
+
     public function cancel(WarehouseDocument $document): WarehouseDocument
     {
         $this->assertEditable($document);

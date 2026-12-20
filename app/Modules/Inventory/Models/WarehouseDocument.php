@@ -100,4 +100,9 @@ class WarehouseDocument extends Model
     {
         return $this->status === WarehouseDocumentStatus::Submitted;
     }
+
+    public function canUnapprove(): bool
+    {
+        return $this->status === WarehouseDocumentStatus::Posted;
+    }
 }

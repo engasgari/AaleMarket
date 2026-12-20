@@ -282,6 +282,36 @@ class DocumentForm extends Component
         $this->redirect(route('admin.inventory.documents.edit', $this->document), navigate: true);
     }
 
+    /**
+     * سند تأییدشده را از تأیید خارج می‌کند تا دوباره ویرایش و ثبت شود.
+     */
+    public function unapprove(WarehouseDocumentService $documents): void
+    {
+        $this->authorize('inventory.update');
+
+        if (! $this->document?->canUnapprove()) {
+            throw ValidationException::withMessages([
+                'status' => 'فقط سند تأییدشده را می‌توان از تأیید خارج کرد.',
+            ]);
+        }
+
+        try {
+            $this->document = $documents->unapprove($this->document, auth()->id());
+        } catch (ValidationException $e) {
+            $this->toastValidation($e);
+            throw $e;
+        } catch (Throwable $e) {
+            $this->toastThrowable($e);
+
+            return;
+        }
+
+        $message = 'تأیید سند لغو شد. موجودی برگشت و سند برای ویرایش و ثبت دوباره باز است.';
+        $this->toastSuccess($message);
+        session()->flash('status', $message);
+        $this->redirect(route('admin.inventory.documents.edit', $this->document), navigate: true);
+    }
+
     public function cancel(WarehouseDocumentService $documents): void
     {
         $this->authorize('inventory.update');
@@ -319,6 +349,11 @@ class DocumentForm extends Component
     public function getCanApproveProperty(): bool
     {
         return (bool) $this->document?->canApprove();
+    }
+
+    public function getCanUnapproveProperty(): bool
+    {
+        return (bool) $this->document?->canUnapprove();
     }
 
     public function render(): View

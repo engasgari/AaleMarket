@@ -418,17 +418,32 @@
             <p class="text-sm text-amber-700">سند ثبت شده و در انتظار تأیید است. تا قبل از تأیید می‌توانید ویرایش کنید؛ موجودی هنوز تغییر نکرده.</p>
         @endif
     @else
-        <div class="card-surface px-5 py-4 text-sm text-ink-muted">
-            @if($document?->status?->value === 'cancelled')
-                این سند لغو شده است.
-            @else
-                این سند تأیید و روی موجودی اعمال شده است.
-            @endif
-            @if($document?->poster)
-                · تأیید توسط {{ $document->poster->name }}
-            @endif
-            @if($document?->type === WarehouseDocumentType::Transfer && $document->destinationWarehouse)
-                · از {{ $document->warehouse?->name }} به {{ $document->destinationWarehouse->name }}
+        <div class="card-surface px-5 py-4">
+            <p class="text-sm text-ink-muted">
+                @if($document?->status?->value === 'cancelled')
+                    این سند لغو شده است.
+                @else
+                    این سند تأیید و روی موجودی اعمال شده است.
+                @endif
+                @if($document?->poster)
+                    · تأیید توسط {{ $document->poster->name }}
+                @endif
+                @if($document?->type === WarehouseDocumentType::Transfer && $document->destinationWarehouse)
+                    · از {{ $document->warehouse?->name }} به {{ $document->destinationWarehouse->name }}
+                @endif
+            </p>
+            @if($document?->canUnapprove())
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <button
+                        type="button"
+                        class="btn-secondary"
+                        wire:click="unapprove"
+                        wire:confirm="تأیید این سند لغو شود؟ موجودی به حالت قبل از تأیید برمی‌گردد و سند برای ویرایش و ثبت دوباره باز می‌شود."
+                    >
+                        لغو تأیید
+                    </button>
+                    <p class="text-xs text-ink-muted">بعد از لغو تأیید می‌توانید سند را ویرایش کنید و دوباره ثبت کنید.</p>
+                </div>
             @endif
         </div>
     @endif

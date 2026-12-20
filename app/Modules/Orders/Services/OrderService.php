@@ -453,11 +453,8 @@ class OrderService
                     $fromStatus = null;
                 }
 
-                $warehouse = $this->inventory->defaultWarehouse();
-
                 foreach ($cart->items as $cartItem) {
-                    $this->inventory->reserve(
-                        (int) $warehouse->id,
+                    $this->inventory->reserveForSale(
                         (int) $cartItem->product_id,
                         (int) $cartItem->quantity,
                         $cartItem->product_variant_id ? (int) $cartItem->product_variant_id : null,

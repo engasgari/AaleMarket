@@ -95,7 +95,6 @@ class CartService
         $available = $this->inventory->availableQuantity(
             (int) $product->id,
             $variant?->id,
-            (int) $this->inventory->defaultWarehouse()->id,
         );
 
         $itemKey = CartItem::buildItemKey((int) $cart->id, (int) $product->id, $variant?->id);
@@ -151,7 +150,6 @@ class CartService
         $available = $this->inventory->availableQuantity(
             (int) $item->product_id,
             $item->product_variant_id ? (int) $item->product_variant_id : null,
-            (int) $this->inventory->defaultWarehouse()->id,
         );
 
         if ($available < $quantity) {
@@ -242,7 +240,6 @@ class CartService
     {
         $cart ??= $this->resolveCart();
         $errors = [];
-        $warehouseId = (int) $this->inventory->defaultWarehouse()->id;
 
         foreach ($this->items($cart) as $item) {
             $product = $item->product;
@@ -255,7 +252,6 @@ class CartService
             $available = $this->inventory->availableQuantity(
                 (int) $item->product_id,
                 $item->product_variant_id ? (int) $item->product_variant_id : null,
-                $warehouseId,
             );
 
             if ($available < (int) $item->quantity) {

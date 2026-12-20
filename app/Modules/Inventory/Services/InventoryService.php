@@ -50,6 +50,7 @@ class InventoryService
             $stock->save();
 
             $this->recordMovement($stock, 'in', $quantity, $before, $after, $notes, $userId, $referenceType, $referenceId);
+            $this->forgetAvailabilityCache();
 
             return $stock->fresh();
         });
@@ -82,6 +83,7 @@ class InventoryService
             $stock->save();
 
             $this->recordMovement($stock, $type, $quantity, $before, $after, $notes, $userId, $referenceType, $referenceId);
+            $this->forgetAvailabilityCache();
 
             return $stock->fresh();
         });
@@ -129,6 +131,7 @@ class InventoryService
                 $reason,
                 $userId
             );
+            $this->forgetAvailabilityCache();
 
             return $stock->fresh();
         });
@@ -169,6 +172,7 @@ class InventoryService
             $to->quantity = $beforeTo + $quantity;
             $to->save();
             $this->recordMovement($to, 'transfer_in', $quantity, $beforeTo, (int) $to->quantity, $notes, $userId, $referenceType, $referenceId);
+            $this->forgetAvailabilityCache();
         });
     }
 
@@ -205,6 +209,7 @@ class InventoryService
                 $orderId ? 'order' : ($cartId ? 'cart' : null),
                 $orderId ?: $cartId
             );
+            $this->forgetAvailabilityCache();
 
             return StockReservation::query()->create([
                 'warehouse_id' => $warehouseId,
@@ -256,6 +261,7 @@ class InventoryService
                 'stock_reservation',
                 (int) $reservation->id
             );
+            $this->forgetAvailabilityCache();
         });
     }
 
@@ -304,6 +310,7 @@ class InventoryService
                 'stock_reservation',
                 (int) $reservation->id
             );
+            $this->forgetAvailabilityCache();
         });
     }
 
@@ -351,31 +358,38 @@ class InventoryService
 
     public function availableQuantity(int $productId, ?int $variantId = null, ?int $warehouseId = null): int
     {
-        $warehouseId ??= (int) $this->defaultWarehouse()->id;
-
         // Variant-specific rows are rare on cards — keep a direct query.
         if ($variantId) {
-            return (int) InventoryStock::query()
-                ->where('warehouse_id', $warehouseId)
+            $query = InventoryStock::query()
                 ->where('product_id', $productId)
-                ->where('product_variant_id', $variantId)
+                ->where('product_variant_id', $variantId);
+
+            if ($warehouseId) {
+                $query->where('warehouse_id', $warehouseId);
+            } else {
+                $query->whereIn('warehouse_id', $this->activeWarehouseIds());
+            }
+
+            return (int) $query
                 ->get()
                 ->sum(fn (InventoryStock $stock) => $stock->available_quantity);
         }
 
-        // One warehouse stock map per request — product cards used to N+1 this.
+        // One stock map per request — product cards used to N+1 this.
         $map = $this->baseProductAvailabilityMap($warehouseId);
 
         return (int) ($map[$productId] ?? 0);
     }
 
     /**
+     * Storefront availability is the sum of active warehouses.
+     * Pass a warehouse id to keep the admin/per-warehouse quantity.
+     *
      * @return array<int, int> product_id => available qty (non-variant rows)
      */
     public function baseProductAvailabilityMap(?int $warehouseId = null): array
     {
-        $warehouseId ??= (int) $this->defaultWarehouse()->id;
-        $cacheKey = 'inv.base_avail_map.'.$warehouseId;
+        $cacheKey = 'inv.base_avail_map.'.($warehouseId ?? 'all');
 
         if (request()->attributes->has($cacheKey)) {
             /** @var array<int, int> $cached */
@@ -384,9 +398,15 @@ class InventoryService
             return $cached;
         }
 
-        $map = InventoryStock::query()
-            ->where('warehouse_id', $warehouseId)
-            ->whereNull('product_variant_id')
+        $query = InventoryStock::query()->whereNull('product_variant_id');
+
+        if ($warehouseId) {
+            $query->where('warehouse_id', $warehouseId);
+        } else {
+            $query->whereIn('warehouse_id', $this->activeWarehouseIds());
+        }
+
+        $map = $query
             ->get(['product_id', 'quantity', 'reserved_quantity'])
             ->groupBy('product_id')
             ->map(function ($rows) {
@@ -397,6 +417,93 @@ class InventoryService
         request()->attributes->set($cacheKey, $map);
 
         return $map;
+    }
+
+    /**
+     * Reserve sale quantity from any active warehouse, default warehouse first.
+     *
+     * @return list<StockReservation>
+     */
+    public function reserveForSale(
+        int $productId,
+        int $quantity,
+        ?int $variantId = null,
+        ?int $cartId = null,
+        ?int $orderId = null,
+    ): array {
+        $this->assertPositive($quantity);
+
+        return DB::transaction(function () use ($productId, $quantity, $variantId, $cartId, $orderId) {
+            $remaining = $quantity;
+            $reservations = [];
+
+            foreach ($this->warehousesForSale() as $warehouse) {
+                if ($remaining <= 0) {
+                    break;
+                }
+
+                $stock = $this->lockStock((int) $warehouse->id, $productId, $variantId);
+                $available = max(0, (int) $stock->quantity - (int) $stock->reserved_quantity);
+
+                if ($available <= 0) {
+                    continue;
+                }
+
+                $take = min($available, $remaining);
+                $reservations[] = $this->reserve(
+                    (int) $warehouse->id,
+                    $productId,
+                    $take,
+                    $variantId,
+                    $cartId,
+                    $orderId,
+                );
+                $remaining -= $take;
+            }
+
+            if ($remaining > 0) {
+                throw new RuntimeException('موجودی قابل رزرو کافی نیست.');
+            }
+
+            return $reservations;
+        });
+    }
+
+    /** @return list<int> */
+    private function activeWarehouseIds(): array
+    {
+        return $this->warehousesForSale()
+            ->map(fn (Warehouse $warehouse) => (int) $warehouse->id)
+            ->all();
+    }
+
+    /** @return \Illuminate\Support\Collection<int, Warehouse> */
+    private function warehousesForSale()
+    {
+        $cacheKey = 'inv.warehouses_for_sale';
+
+        if (request()->attributes->has($cacheKey)) {
+            return request()->attributes->get($cacheKey);
+        }
+
+        $warehouses = Warehouse::query()
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->get();
+
+        request()->attributes->set($cacheKey, $warehouses);
+
+        return $warehouses;
+    }
+
+    private function forgetAvailabilityCache(): void
+    {
+        foreach (array_keys(request()->attributes->all()) as $key) {
+            if (str_starts_with((string) $key, 'inv.base_avail_map.')) {
+                request()->attributes->remove($key);
+            }
+        }
     }
 
     private function lockStock(int $warehouseId, int $productId, ?int $variantId): InventoryStock

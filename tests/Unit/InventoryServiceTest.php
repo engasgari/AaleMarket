@@ -70,4 +70,25 @@ class InventoryServiceTest extends TestCase
         $this->assertSame(3, $this->inventory->availableQuantity($this->product->id));
         $this->assertSame('consumed', $reservation->fresh()->status);
     }
+
+    public function test_storefront_availability_sums_active_warehouses(): void
+    {
+        $other = Warehouse::query()->create([
+            'name' => 'انبار دوم',
+            'code' => 'SECOND',
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+
+        $this->inventory->stockIn($other->id, $this->product->id, 6);
+
+        $this->assertSame(0, $this->inventory->availableQuantity($this->product->id, null, $this->warehouse->id));
+        $this->assertSame(6, $this->inventory->availableQuantity($this->product->id));
+
+        $reservations = $this->inventory->reserveForSale($this->product->id, 4);
+
+        $this->assertCount(1, $reservations);
+        $this->assertSame($other->id, (int) $reservations[0]->warehouse_id);
+        $this->assertSame(2, $this->inventory->availableQuantity($this->product->id));
+    }
 }

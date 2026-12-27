@@ -81,13 +81,13 @@
                                     </div>
                                 </div>
 
-                                <div class="home-banner__media relative hidden items-center justify-center p-4 sm:flex sm:p-6">
+                                <div class="home-banner__media relative hidden min-h-0 min-w-0 items-center justify-center p-4 sm:flex sm:p-6">
                                     @if(! empty($slide['image']))
                                         <div class="home-banner__product-glow" aria-hidden="true"></div>
                                         <img
                                             src="{{ $slide['image'] }}?v=3"
                                             alt="{{ $slide['title'] }}"
-                                            class="relative z-10 max-h-[90%] max-w-[88%] object-contain"
+                                            class="relative z-10 h-[90%] w-[88%] object-contain"
                                             @if($index === 0) fetchpriority="high" @else loading="lazy" @endif
                                         >
                                     @endif
@@ -152,24 +152,24 @@
                     @foreach($featuredCategories as $category)
                         @php
                             $sampleProduct = $category->products->first();
-                            $sampleImage = $sampleProduct?->mainImageUrl();
+                            $categoryImage = $category->imageUrl() ?: $sampleProduct?->mainImageUrl();
                         @endphp
 
                         <a
                             href="{{ filled($category->slug) ? url('/categories/'.$category->slug) : route('products.index') }}"
                             wire:key="featured-category-{{ $category->id }}"
-                            class="group flex w-[4.5rem] flex-col items-center gap-2 text-center transition-colors"
+                            class="group flex w-[5.5rem] flex-col items-center gap-2 text-center transition-colors sm:w-24"
                         >
-                            <span class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-secondary p-1.5 transition-transform group-hover:scale-105">
-                                @if($sampleImage)
+                            <span class="relative block h-[5.5rem] w-full shrink-0 overflow-hidden rounded-2xl border border-line bg-white transition-transform group-hover:scale-105 sm:h-24">
+                                @if($categoryImage)
                                     <img
-                                        src="{{ $sampleImage }}"
-                                        alt="{{ $sampleProduct->name }}"
-                                        class="h-full w-full object-contain"
+                                        src="{{ $categoryImage }}"
+                                        alt="{{ $category->name }}"
+                                        class="absolute inset-0 h-full w-full object-cover"
                                         loading="lazy"
                                     >
                                 @else
-                                    <span class="text-[10px] text-ink-muted">بدون تصویر</span>
+                                    <span class="flex h-full items-center justify-center text-[10px] text-ink-muted">بدون تصویر</span>
                                 @endif
                             </span>
                             <span class="line-clamp-2 min-h-8 text-[11px] leading-4 text-ink-muted transition-colors group-hover:text-ink">

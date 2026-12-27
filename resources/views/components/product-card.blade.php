@@ -19,9 +19,10 @@
     {{ $attributes->merge(['class' => 'card-surface flex h-full flex-col overflow-hidden transition-all duration-150 hover:border-primary hover:shadow-md']) }}
     wire:key="product-card-{{ $product->id }}"
 >
-    <a href="{{ route('products.show', $product) }}" class="block aspect-[4/3] bg-surface-secondary">
+    <a href="{{ route('products.show', $product) }}" class="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-surface-secondary">
         @if($imageUrl)
-            <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="h-full w-full object-contain p-3" loading="lazy">
+            {{-- Out of flow so the uploaded image's own size can't stretch the frame. --}}
+            <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="absolute inset-0 h-full w-full object-contain p-3" loading="lazy">
         @else
             <div class="flex h-full items-center justify-center text-xs text-ink-muted">بدون تصویر</div>
         @endif

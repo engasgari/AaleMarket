@@ -12,7 +12,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Intervention\Image\Laravel\Facades\Image;
 
 class ProductService
 {
@@ -340,21 +339,11 @@ class ProductService
         $disk = Storage::disk('public');
         $disk->makeDirectory('products');
 
-        try {
-            if (class_exists(Image::class)) {
-                $encoded = (string) Image::decodePath($image->getRealPath())
-                    ->scaleDown(width: 1600)
-                    ->encodeUsingFileExtension('jpg', quality: 85);
-                $path = 'products/'.Str::uuid()->toString().'.jpg';
-                $disk->put($path, $encoded);
-
-                return $path;
-            }
-        } catch (\Throwable) {
-            // Fall back when Intervention API is unavailable/mismatched.
+        $extension = strtolower((string) $image->getClientOriginalExtension());
+        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            $extension = strtolower((string) $image->guessExtension()) ?: 'jpg';
         }
 
-        $extension = strtolower((string) $image->getClientOriginalExtension()) ?: 'jpg';
         $filename = Str::uuid()->toString().'.'.$extension;
         $disk->putFileAs('products', $image, $filename);
 

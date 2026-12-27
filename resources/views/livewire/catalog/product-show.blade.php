@@ -93,7 +93,7 @@
                 x-on:keydown.arrow-left.window="if (open) next()"
             >
                 <div
-                    class="product-show-gallery-frame relative overflow-hidden bg-surface-secondary"
+                    class="product-show-gallery-frame relative w-full overflow-hidden bg-surface-secondary"
                     :class="current ? 'cursor-zoom-in' : ''"
                     @mouseenter="zooming = true"
                     @mouseleave="zooming = false"
@@ -104,7 +104,7 @@
                         <img
                             :src="current"
                             alt="{{ $product->name }}"
-                            class="pointer-events-none h-full w-full select-none object-contain p-4"
+                            class="pointer-events-none absolute inset-0 h-full w-full select-none object-contain p-4"
                             :style="zooming
                                 ? `transform: scale(2.1); transform-origin: ${originX}% ${originY}%; transition: transform 60ms linear;`
                                 : 'transform: scale(1); transform-origin: center center; transition: transform 180ms ease;'"
@@ -138,11 +138,11 @@
                             </div>
 
                             <div class="relative w-full max-w-xl">
-                                <div class="flex max-h-[36vh] w-full items-center justify-center rounded-md bg-surface px-3 py-3 sm:px-5 sm:py-4">
+                                <div class="flex h-[36vh] w-full items-center justify-center overflow-hidden rounded-md bg-surface px-3 py-3 sm:px-5 sm:py-4">
                                     <img
                                         :src="current"
                                         alt="{{ $product->name }}"
-                                        class="max-h-[33vh] w-auto max-w-full object-contain"
+                                        class="h-full w-full object-contain"
                                         draggable="false"
                                     >
                                 </div>

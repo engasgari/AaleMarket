@@ -301,8 +301,14 @@ class CatalogQueryService
             ->limit($limit)
             ->get();
 
-        // One sample product image per category (eager limit() is not per-parent).
+        // Fallback image when the category has no uploaded one (eager limit() is not per-parent).
         $categories->each(function (Category $category): void {
+            if ($category->imageUrl()) {
+                $category->setRelation('products', new Collection);
+
+                return;
+            }
+
             $sample = $category->products()
                 ->where('status', 'published')
                 ->where(function (Builder $query): void {

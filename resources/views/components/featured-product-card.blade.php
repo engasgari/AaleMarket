@@ -34,12 +34,12 @@
     {{ $attributes->merge(['class' => 'group card-surface flex h-full flex-col overflow-hidden transition-transform duration-300 hover:-translate-y-1']) }}
     wire:key="featured-product-{{ $product->id }}"
 >
-    <a href="{{ route('products.show', $product) }}" class="relative block aspect-[4/3] overflow-hidden bg-surface-secondary">
+    <a href="{{ route('products.show', $product) }}" class="relative block aspect-[4/3] w-full shrink-0 overflow-hidden bg-surface-secondary">
         @if($imageUrl)
             <img
                 src="{{ $imageUrl }}"
                 alt="{{ $product->name }}"
-                class="h-full w-full object-contain p-5 transition-transform duration-500 group-hover:scale-[1.03]"
+                class="absolute inset-0 h-full w-full object-contain p-5 transition-transform duration-500 group-hover:scale-[1.03]"
                 loading="lazy"
             >
         @else

@@ -104,7 +104,7 @@
             <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="text-sm font-semibold text-ink">تصاویر محصول</h2>
-                    <p class="mt-1 text-xs text-ink-muted">چند عکس را با هم انتخاب کنید. قبل از بارگذاری، تصویرهای بزرگ کوچک می‌شوند. با بالا و پایین ترتیب نمایش را مشخص کنید. مورد «اصلی» در فهرست فروشگاه دیده می‌شود.</p>
+                    <p class="mt-1 text-xs text-ink-muted">چند عکس را با هم انتخاب کنید. کیفیت و اندازهٔ فایل اصلی حفظ می‌شود. با بالا و پایین ترتیب نمایش را مشخص کنید. مورد «اصلی» در فهرست فروشگاه دیده می‌شود.</p>
                 </div>
             </div>
 
@@ -138,31 +138,6 @@
             <div
                 x-data="{
                     busy: false,
-                    async shrink(file) {
-                        if (! file.type.startsWith('image/') || file.type === 'image/gif') return file;
-                        try {
-                            const bitmap = await createImageBitmap(file);
-                            const max = 1600;
-                            const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-                            if (scale === 1 && file.size <= 450000) {
-                                bitmap.close();
-                                return file;
-                            }
-                            const canvas = document.createElement('canvas');
-                            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-                            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-                            canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-                            bitmap.close();
-                            const type = file.type === 'image/png' || file.type === 'image/webp' ? file.type : 'image/jpeg';
-                            const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, type === 'image/png' ? undefined : 0.82));
-                            if (! blob || blob.size >= file.size) return file;
-                            const ext = type === 'image/png' ? 'png' : (type === 'image/webp' ? 'webp' : 'jpg');
-                            const name = file.name.replace(/\.[^.]+$/, '') + '.' + ext;
-                            return new File([blob], name, { type });
-                        } catch (error) {
-                            return file;
-                        }
-                    },
                     async pick(event) {
                         const input = event.target;
                         const files = Array.from(input.files || []);
@@ -170,10 +145,8 @@
                         if (! files.length || this.busy) return;
                         this.busy = true;
                         try {
-                            const prepared = [];
-                            for (const file of files) prepared.push(await this.shrink(file));
                             await new Promise((resolve, reject) => {
-                                this.$wire.uploadMultiple('gallery_uploads', prepared, () => resolve(), () => reject());
+                                this.$wire.uploadMultiple('gallery_uploads', files, () => resolve(), () => reject());
                             });
                         } finally {
                             this.busy = false;

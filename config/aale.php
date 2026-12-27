@@ -34,6 +34,12 @@ return [
         ],
     ],
 
+    'category_image' => [
+        'python' => env('CATEGORY_IMAGE_PYTHON', 'python'),
+        'rembg_url' => env('CATEGORY_IMAGE_REMBG_URL'),
+        'remove_background' => filter_var(env('CATEGORY_IMAGE_REMOVE_BACKGROUND', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     'payment' => [
         'driver' => env('PAYMENT_DRIVER', 'zarinpal'),
         'zarinpal' => [

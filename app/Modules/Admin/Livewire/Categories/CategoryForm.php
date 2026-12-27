@@ -147,11 +147,16 @@ class CategoryForm extends Component
         }
 
         if (is_string($source) && $source !== '') {
+            try {
+                $fitted = app(CategoryImageFitter::class)->fit($source);
+            } catch (\Throwable) {
+                $this->addError('image', 'ساخت عکس دسته‌بندی انجام نشد. دوباره تلاش کنید.');
+
+                return;
+            }
+
             $payload['image_path'] = 'categories/'.Str::uuid().'.jpg';
-            Storage::disk('public')->put(
-                $payload['image_path'],
-                app(CategoryImageFitter::class)->fit($source),
-            );
+            Storage::disk('public')->put($payload['image_path'], $fitted);
             $this->deleteImageFile($this->category?->image_path);
             $this->image = null;
             $this->libraryPath = null;

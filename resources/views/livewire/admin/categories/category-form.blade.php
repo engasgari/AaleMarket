@@ -28,7 +28,7 @@
         </div>
         <div>
             <label class="label" for="cat-image">عکس دسته‌بندی</label>
-            <p class="mb-2 text-xs text-ink-muted">هر عکسی که بگذارید به مربع استاندارد دسته‌بندی تبدیل می‌شود و کل تصویر داخل فریم می‌ماند. در صفحهٔ اصلی نمایش داده می‌شود.</p>
+            <p class="mb-2 text-xs text-ink-muted">هر عکسی که بگذارید، برنامه پس‌زمینه را سفید می‌کند و مربع استاندارد دسته‌بندی می‌سازد. کل محصول داخل فریم می‌ماند و در صفحهٔ اصلی نمایش داده می‌شود.</p>
             <div class="flex flex-wrap items-center gap-3">
                 <div class="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-line bg-white">
                     @if ($image)
@@ -46,7 +46,7 @@
                     <button type="button" wire:click="toggleLibrary" class="btn-secondary px-3 py-1.5 text-xs">انتخاب از عکس‌های سرور</button>
                     <div wire:loading wire:target="image" class="text-xs text-ink-muted">در حال بارگذاری…</div>
                     @if ($libraryPath)
-                        <p class="text-xs text-ink-muted">عکس سرور انتخاب شد. با ذخیره، برای این دسته فیت می‌شود.</p>
+                        <p class="text-xs text-ink-muted">عکس سرور انتخاب شد. با ذخیره، پس‌زمینه سفید می‌شود و برای این دسته ساخته می‌شود.</p>
                     @endif
                     @if ($category?->image_path)
                         <button type="button" wire:click="removeImage" wire:confirm="عکس این دسته حذف شود؟" class="btn-ghost px-2 py-1 text-xs text-danger">حذف عکس</button>
@@ -102,6 +102,9 @@
             <label class="label" for="seo_description">توضیحات سئو</label>
             <textarea wire:model="seo_description" id="seo_description" rows="2" class="input"></textarea>
         </div>
-        <button type="submit" class="btn-primary">ذخیره</button>
+        <button type="submit" class="btn-primary" wire:loading.attr="disabled" wire:target="save">
+            <span wire:loading.remove wire:target="save">ذخیره</span>
+            <span wire:loading wire:target="save">در حال ساخت عکس دسته‌بندی…</span>
+        </button>
     </form>
 </div>

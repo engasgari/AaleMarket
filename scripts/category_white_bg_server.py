@@ -1,7 +1,7 @@
 """HTTP helper so the app container can whiten category images on the host."""
 
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,7 +44,7 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> int:
     host = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8091
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    HTTPServer((host, port), Handler).serve_forever()
     return 0
 
 

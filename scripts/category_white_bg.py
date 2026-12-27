@@ -1,6 +1,7 @@
 """Cut the product out and place it on a white background."""
 
 import io
+import os
 import sys
 
 from PIL import Image, ImageOps
@@ -8,11 +9,19 @@ from rembg import new_session, remove
 
 _SESSION = None
 
+# bria-rmbg needs more memory than the shop server has. u2net fits and is the
+# production fallback; local machines keep the sharper bria cutout.
+os.environ.setdefault("U2NET_HOME", os.path.join(os.path.expanduser("~"), ".rembg"))
+
+
+def model_name() -> str:
+    return os.environ.get("CATEGORY_IMAGE_REMBG_MODEL", "bria-rmbg").strip() or "bria-rmbg"
+
 
 def session():
     global _SESSION
     if _SESSION is None:
-        _SESSION = new_session("bria-rmbg")
+        _SESSION = new_session(model_name())
     return _SESSION
 
 
